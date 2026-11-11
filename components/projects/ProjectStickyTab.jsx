@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pin, Trash2, Search, Calendar, X, Check, Clock } from "lucide-react";
+import { Plus, Pin, Trash2, Search, Calendar, X, Check, Clock, Sparkles } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
 import StickyDetailModal from "@/components/modals/StickyDetailModal";
