@@ -459,6 +459,9 @@ export default function TaskDetailModal() {
                       size={24}
                       value={task.assigneeId}
                       allowedUsers={projectAssigneeUsers}
+                      projectId={task.projectId}
+                      taskKey={task.issueKey}
+                      taskTitle={task.title}
                       onChange={(assigneeId) => updateTask(task.id, { assigneeId })}
                     />
                   </div>

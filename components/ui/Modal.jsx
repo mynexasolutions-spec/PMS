@@ -36,6 +36,7 @@ export default function Modal({
   return createPortal(
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/45 p-3.5 sm:p-5 backdrop-blur-[2px] animate-in fade-in duration-150"
+      onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div

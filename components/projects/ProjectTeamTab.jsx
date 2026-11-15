@@ -265,9 +265,16 @@ function MemberItemMenu({ project, member, isOnlyAdmin, onUpdated, onRemoved }) 
 }
 
 export default function ProjectTeamTab({ project, canManage }) {
-  const { currentUser } = useApp();
+  const { currentUser, setProjects } = useApp();
   const [members, setMembers] = useState(project.members || []);
   const [showInvite, setShowInvite] = useState(false);
+
+  const syncMembers = (newList) => {
+    setMembers(newList);
+    setProjects((prev) =>
+      prev.map((p) => (p.id === project.id ? { ...p, members: newList } : p)),
+    );
+  };
 
   const existingUserIds = new Set(members.map((m) => m.userId));
   const adminCount = members.filter((m) => m.role === "admin" && m.status !== "pending").length;
@@ -356,8 +363,8 @@ export default function ProjectTeamTab({ project, canManage }) {
                     project={project}
                     member={member}
                     isOnlyAdmin={isAdmin && adminCount <= 1}
-                    onUpdated={(newList) => setMembers(newList)}
-                    onRemoved={(newList) => setMembers(newList)}
+                    onUpdated={syncMembers}
+                    onRemoved={syncMembers}
                   />
                 )}
               </div>
@@ -377,7 +384,7 @@ export default function ProjectTeamTab({ project, canManage }) {
           project={project}
           existingUserIds={existingUserIds}
           onClose={() => setShowInvite(false)}
-          onAdded={(newList) => setMembers(newList)}
+          onAdded={syncMembers}
         />
       )}
     </div>

@@ -260,6 +260,9 @@ function IssueCard({
               align="right"
               size={20}
               value={task.assigneeId}
+              projectId={targetProjectId || task.projectId}
+              taskKey={isSubtask ? String(subtaskNumber) : task.issueKey}
+              taskTitle={task.title}
               onChange={(assigneeId) => updateTask(task.id, { assigneeId })}
             />
           )}
@@ -446,6 +449,9 @@ function TaskTableView({
                                 <AssigneePicker
                                   size={22}
                                   value={parentTask.assigneeId}
+                                  projectId={targetProjectId || parentTask.projectId}
+                                  taskKey={parentTask.issueKey}
+                                  taskTitle={parentTask.title}
                                   onChange={(assigneeId) => updateTask(parentTask.id, { assigneeId })}
                                 />
                               </td>
@@ -565,6 +571,9 @@ function TaskTableView({
                                     <AssigneePicker
                                       size={22}
                                       value={subtask.assigneeId}
+                                      projectId={targetProjectId || subtask.projectId}
+                                      taskKey={String(idx + 1)}
+                                      taskTitle={subtask.title}
                                       onChange={(assigneeId) => updateTask(subtask.id, { assigneeId })}
                                     />
                                   </td>
@@ -674,6 +683,9 @@ function TaskTableView({
                               <AssigneePicker
                                 size={22}
                                 value={task.assigneeId}
+                                projectId={targetProjectId || task.projectId}
+                                taskKey={task.issueKey}
+                                taskTitle={task.title}
                                 onChange={(assigneeId) => updateTask(task.id, { assigneeId })}
                               />
                             </td>
