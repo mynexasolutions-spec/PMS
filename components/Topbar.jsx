@@ -22,7 +22,7 @@ export default function Topbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-[35] flex h-[62px] sm:h-[73px] items-center gap-2 sm:gap-3 border-b border-line bg-white/90 px-3.5 backdrop-blur-md md:px-6">
+    <header className="sticky top-0 z-[35] flex h-[62px] sm:h-[73px] items-center gap-2 sm:gap-3 border-b border-line bg-white/90 px-3.5 backdrop-blur-md md:px-[max(24px,calc((100%_-_1600px)_/_2_+_24px))]">
       <button
         className="icon-btn lg:hidden h-10 w-10 shrink-0"
         onClick={() => setSidebarOpen((open) => !open)}

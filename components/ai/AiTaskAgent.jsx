@@ -120,8 +120,8 @@ export default function AiTaskAgent({ projectId = null }) {
                 <Sparkles size={19} />
               </span>
               <div className="min-w-0">
-                <p className="text-[15px] font-bold leading-tight sm:text-[15.5px] xl:text-[16.5px] 2xl:text-[18px]">AI Task Assistant</p>
-                <p className="mt-0.5 truncate text-[12px] text-white/75 xl:text-[13px] 2xl:text-[14px]">Create, move, assign and update tasks by just typing</p>
+                <p className="text-[15px] font-bold leading-tight sm:text-[15.5px]">AI Task Assistant</p>
+                <p className="mt-0.5 truncate text-[12px] text-white/75">Create, move, assign and update tasks by just typing</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
@@ -145,8 +145,8 @@ export default function AiTaskAgent({ projectId = null }) {
                 <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100 [@media(max-height:560px)]:hidden">
                   <Sparkles size={22} />
                 </span>
-                <p className="text-[15px] font-bold text-ink xl:text-[16.5px] 2xl:text-[18px]">What should we get done?</p>
-                <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-muted xl:max-w-[340px] xl:text-[13.5px] 2xl:max-w-[400px] 2xl:text-[14.5px]">
+                <p className="text-[15px] font-bold text-ink">What should we get done?</p>
+                <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-muted xl:max-w-[340px] 2xl:max-w-[400px]">
                   Paste a list of tasks or describe what you need. I&apos;ll add them to the board for you.
                 </p>
               </div>
@@ -162,8 +162,8 @@ export default function AiTaskAgent({ projectId = null }) {
                       <Icon size={15} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[12.5px] font-semibold text-ink xl:text-[13.5px] 2xl:text-[14.5px]">{label}</span>
-                      <span className="block text-[12px] leading-snug text-muted xl:text-[12.5px] 2xl:text-[13.5px]">{prompt}</span>
+                      <span className="block text-[12.5px] font-semibold text-ink">{label}</span>
+                      <span className="block text-[12px] leading-snug text-muted">{prompt}</span>
                     </span>
                   </button>
                 ))}
@@ -174,7 +174,7 @@ export default function AiTaskAgent({ projectId = null }) {
           {messages.map((m, index) =>
             m.role === "user" ? (
               <div key={index} className="flex justify-end">
-                <div className="max-w-[88%] whitespace-pre-wrap break-words sm:max-w-[85%] xl:text-[14px] 2xl:px-4 2xl:py-3 2xl:text-[15px] rounded-2xl rounded-br-md bg-brand-700 px-3.5 py-2.5 text-[13px] leading-relaxed text-white shadow-sm">
+                <div className="max-w-[88%] whitespace-pre-wrap break-words sm:max-w-[85%] 2xl:px-4 2xl:py-3 rounded-2xl rounded-br-md bg-brand-700 px-3.5 py-2.5 text-[13px] leading-relaxed text-white shadow-sm">
                   {m.content}
                 </div>
               </div>
@@ -182,36 +182,36 @@ export default function AiTaskAgent({ projectId = null }) {
               <div key={index} className="flex items-start gap-2">
                 <AssistantAvatar />
                 <div
-                  className={`max-w-[88%] whitespace-pre-wrap break-words sm:max-w-[85%] xl:text-[14px] 2xl:px-4 2xl:py-3 2xl:text-[15px] rounded-2xl rounded-tl-md border px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
+                  className={`max-w-[88%] whitespace-pre-wrap break-words sm:max-w-[85%] 2xl:px-4 2xl:py-3 rounded-2xl rounded-tl-md border px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
                     m.error ? "border-rose-200 bg-rose-50 text-rose-700" : "border-line bg-white text-ink"
                   }`}
                 >
                   {m.content}
                   {m.pendingDeletes && (
                     <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50/60 p-2.5">
-                      <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-rose-700 2xl:text-[13.5px]">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-rose-700">
                         <Trash2 size={13} /> Delete {m.pendingDeletes.length === 1 ? "this task" : `these ${m.pendingDeletes.length} tasks`}?
                       </p>
-                      <ul className="mb-2.5 space-y-1 text-[12px] 2xl:text-[13.5px]">
+                      <ul className="mb-2.5 space-y-1 text-[12px]">
                         {m.pendingDeletes.map((t) => (
                           <li key={t.id} className="flex gap-1.5">
-                            <span className="shrink-0 rounded-md bg-white px-1.5 font-mono text-[11px] font-semibold 2xl:text-[12px] text-rose-700 ring-1 ring-rose-200">{t.issueKey}</span>
+                            <span className="shrink-0 rounded-md bg-white px-1.5 font-mono text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">{t.issueKey}</span>
                             <span className="min-w-0 truncate">{t.title}</span>
                           </li>
                         ))}
                       </ul>
                       <div className="flex gap-2">
-                        <button type="button" className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-[12px] font-semibold text-white transition 2xl:text-[13px] hover:bg-rose-700" onClick={() => confirmDeletes(index, m.pendingDeletes)}>
+                        <button type="button" className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-rose-700" onClick={() => confirmDeletes(index, m.pendingDeletes)}>
                           <Trash2 size={13} /> Delete
                         </button>
-                        <button type="button" className="rounded-lg border border-line bg-white px-3 py-1.5 text-[12px] font-semibold transition hover:bg-[#f5f8f6] 2xl:text-[13px]" onClick={() => cancelDeletes(index)}>
+                        <button type="button" className="rounded-lg border border-line bg-white px-3 py-1.5 text-[12px] font-semibold transition hover:bg-[#f5f8f6]" onClick={() => cancelDeletes(index)}>
                           Cancel
                         </button>
                       </div>
                     </div>
                   )}
                   {m.resolved && (
-                    <p className="mt-2 flex items-center gap-1 text-[11.5px] font-medium text-muted 2xl:text-[13px]">
+                    <p className="mt-2 flex items-center gap-1 text-[11.5px] font-medium text-muted">
                       <Check size={12} /> {m.resolved}
                     </p>
                   )}
@@ -225,7 +225,7 @@ export default function AiTaskAgent({ projectId = null }) {
               <AssistantAvatar />
               <div className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-3 shadow-xs">
                 <TypingDots />
-                <span className="text-[12px] text-muted xl:text-[13px] 2xl:text-[14px]">Working on it…</span>
+                <span className="text-[12px] text-muted">Working on it…</span>
               </div>
             </div>
           )}
@@ -253,7 +253,7 @@ export default function AiTaskAgent({ projectId = null }) {
                 }
               }}
               placeholder="e.g. Add homepage redesign, contact form bug (high) and SEO audit — assign to Rahul"
-              className="max-h-40 min-h-[40px] flex-1 resize-none border-0 bg-transparent py-2 text-[16px] leading-relaxed text-ink outline-none sm:text-[13px] xl:text-[14px] 2xl:text-[15px] placeholder:text-muted/70 focus:ring-0"
+              className="max-h-40 min-h-[40px] flex-1 resize-none border-0 bg-transparent py-2 text-[16px] leading-relaxed text-ink outline-none sm:text-[13px] placeholder:text-muted/70 focus:ring-0"
               disabled={busy}
             />
             <button
@@ -265,7 +265,7 @@ export default function AiTaskAgent({ projectId = null }) {
               <ArrowUp size={17} />
             </button>
           </div>
-          <p className="mt-1.5 hidden px-1 text-[11px] text-muted sm:block 2xl:text-[12.5px]">
+          <p className="mt-1.5 hidden px-1 text-[11px] text-muted sm:block">
             <kbd className="rounded border border-line bg-white px-1 font-sans">Enter</kbd> to send ·{" "}
             <kbd className="rounded border border-line bg-white px-1 font-sans">Shift + Enter</kbd> for a new line
           </p>
