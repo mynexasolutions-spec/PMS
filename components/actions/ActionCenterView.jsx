@@ -520,7 +520,7 @@ export default function ActionCenterView() {
                       <button
                         type="button"
                         onClick={() => handleDelete(action)}
-                        className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-lg text-ink/40 hover:bg-red-50 hover:text-red-600 transition shrink-0"
+                        className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-lg text-ink/50 hover:bg-red-50 hover:text-red-600 transition shrink-0"
                         title="Delete action request"
                       >
                         <Trash2 size={14} className="sm:h-[15px] sm:w-[15px]" />

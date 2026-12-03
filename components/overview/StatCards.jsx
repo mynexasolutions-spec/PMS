@@ -36,7 +36,7 @@ function Card({ icon: Icon, tile, iconColor, spark, label, value, foot }) {
           {label}
         </p>
         {foot && (
-          <p className="mt-0.5 text-[11px] sm:text-[12px] text-muted truncate">
+          <p className="mt-0.5 text-[11px] sm:text-[12px] font-medium text-muted truncate">
             {foot}
           </p>
         )}

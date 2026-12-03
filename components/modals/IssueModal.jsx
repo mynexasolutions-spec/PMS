@@ -653,6 +653,7 @@ export default function IssueModal() {
 
   const [form, setForm] = useState({
     title: editingTask?.title ?? "",
+    description: editingTask?.description ?? "",
     category: editingTask?.category ?? "",
     type: editingTask?.type ?? "Task",
     status: editingTask?.status ?? issueModal?.initialStatus ?? "todo",
@@ -704,6 +705,7 @@ export default function IssueModal() {
     setSaving(true);
     const payload = {
       ...form,
+      description: form.description?.trim() || null,
       category: form.category?.trim() || null,
       projectId: form.projectId ? Number(form.projectId) : null,
       assigneeId: form.projectId ? form.assigneeId : (form.assigneeId ?? currentUser?.id ?? null),
@@ -798,7 +800,7 @@ export default function IssueModal() {
         {/* 1. Task Title / Summary (Hero input) */}
         <div className="flex flex-col gap-1">
           <label className="text-[12px] font-semibold text-slate-700">
-            Task summary <span className="text-rose-500">*</span>
+            Task name <span className="text-rose-500">*</span>
           </label>
           <input
             required
@@ -807,6 +809,22 @@ export default function IssueModal() {
             onChange={(e) => set({ title: e.target.value })}
             placeholder="e.g. 1.1 Create Google Ads campaign"
             className="w-full rounded-xl border border-line bg-[#f9fbf9] px-3 py-2 sm:px-3.5 sm:py-2.5 text-[14px] sm:text-[15px] font-semibold text-slate-900 outline-none transition focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 placeholder:font-normal placeholder:text-slate-400 shadow-2xs"
+          />
+        </div>
+
+        {/* Description */}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between text-[12px] font-semibold text-slate-700">
+            <label htmlFor="task-description">Description</label>
+            <span className="text-[11px] font-normal text-slate-400">Optional</span>
+          </div>
+          <textarea
+            id="task-description"
+            rows={3}
+            value={form.description}
+            onChange={(e) => set({ description: e.target.value })}
+            placeholder="Add details, expected output or notes for this task..."
+            className="w-full resize-y min-h-18 max-h-55 rounded-xl border border-line bg-white px-3 py-2 sm:px-3.5 text-[13px] leading-relaxed text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 placeholder:text-slate-400 shadow-2xs"
           />
         </div>
 

@@ -146,7 +146,7 @@ export function EventCard({ event, showDate = false }) {
         <span className={`rounded px-1.5 py-px font-semibold ${tone.bg} ${tone.text}`}>{KINDS[event.kind]?.label ?? "Event"}</span>
         {showDate && <span>{event.date}</span>}
       </div>
-      <p className={`mt-1 text-[14.5px] font-medium leading-snug ${event.done ? "text-ink/50 line-through" : ""}`}>{event.title}</p>
+      <p className={`mt-1 text-[14.5px] font-medium leading-snug ${event.done ? "text-ink/60 line-through" : ""}`}>{event.title}</p>
       {(event.projectName || event.key) && (
         <p className="mt-0.5 text-[12.5px] text-muted">
           {event.projectName} {event.key ? `· ${event.key}` : ""}

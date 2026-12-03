@@ -15,10 +15,18 @@
   --color-brand-900: #0f4d25;
 
   --color-ink: #121c16;
-  --color-muted: #6b7a72;
+  --color-muted: #56645c;
   --color-line: #e6eee8;
 
   --shadow-card: 0 1px 2px rgba(16, 60, 35, 0.04), 0 8px 24px -8px rgba(16, 60, 35, 0.08);
+}
+
+/* Wide screens: lift the smallest text sizes by 1px so labels stay readable. */
+@media (min-width: 1536px) {
+  .text-\[10px\] { font-size: 11px; }
+  .text-\[10\.5px\] { font-size: 11.5px; }
+  .text-\[11px\] { font-size: 12px; }
+  .text-\[11\.5px\] { font-size: 12.5px; }
 }
 
 body {

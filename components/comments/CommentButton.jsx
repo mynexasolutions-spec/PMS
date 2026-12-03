@@ -21,7 +21,7 @@ export default function CommentButton({ scope, refId, title }) {
           setOpen(true);
         }}
         aria-label={`${count} comment${count === 1 ? "" : "s"}. Open discussion`}
-        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12.5px] font-medium transition hover:bg-[#e8f3ec] ${count ? "text-brand-700" : "text-ink/50"}`}
+        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12.5px] font-medium transition hover:bg-[#e8f3ec] ${count ? "text-brand-700" : "text-ink/60"}`}
       >
         <MessageSquare size={15} fill={count ? "currentColor" : "none"} fillOpacity={0.15} />
         {count > 0 && count}

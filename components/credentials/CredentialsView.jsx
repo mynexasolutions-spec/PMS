@@ -923,7 +923,7 @@ export default function CredentialsView() {
                     <button
                       type="button"
                       onClick={(e) => handleDeleteVaultProject(p, e)}
-                      className="grid h-7 w-7 sm:h-8 sm:w-8 shrink-0 place-items-center rounded-lg text-ink/40 hover:bg-red-50 hover:text-red-600 transition"
+                      className="grid h-7 w-7 sm:h-8 sm:w-8 shrink-0 place-items-center rounded-lg text-ink/50 hover:bg-red-50 hover:text-red-600 transition"
                       title="Delete this personal folder"
                     >
                       <Trash2 size={14} />
@@ -1029,7 +1029,7 @@ export default function CredentialsView() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search my credentials..."
-                className="w-full min-w-0 bg-transparent text-[13px] sm:text-[13.5px] outline-none placeholder:text-ink/40"
+                className="w-full min-w-0 bg-transparent text-[13px] sm:text-[13.5px] outline-none placeholder:text-ink/50"
               />
             </div>
           </div>
@@ -1116,7 +1116,7 @@ export default function CredentialsView() {
                     <button
                       type="button"
                       onClick={() => handleDelete(secret)}
-                      className="icon-btn h-8.5 w-8.5 sm:h-9 sm:w-9 text-ink/40 hover:text-red-600 hover:bg-red-50"
+                      className="icon-btn h-8.5 w-8.5 sm:h-9 sm:w-9 text-ink/50 hover:text-red-600 hover:bg-red-50"
                       title="Delete secret"
                     >
                       <Trash2 size={15} />

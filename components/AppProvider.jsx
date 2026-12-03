@@ -183,6 +183,12 @@ export function AppProvider({ initial, children }) {
     return true;
   }
 
+  // Re-reads every task the user can see (used after the AI assistant changes tasks on the server).
+  async function reloadTasks() {
+    const { ok, data } = await request("/api/tasks");
+    if (ok && Array.isArray(data?.tasks)) setTasks(data.tasks);
+  }
+
   async function deleteTask(task) {
     const { ok } = await request(`/api/tasks/${task.id}`, "DELETE");
     if (!ok) return;
@@ -693,7 +699,7 @@ export function AppProvider({ initial, children }) {
     projectModalOpen, setProjectModalOpen, stickyModalOpen, setStickyModalOpen,
     // actions
     createAction, updateAction, deleteAction,
-    updateTask, createIssue, deleteTask, createProject, updateProject, deleteProject, toggleBlacklistProject, createNote, updateNote, deleteNote, removeAttachment,
+    updateTask, createIssue, deleteTask, reloadTasks, createProject, updateProject, deleteProject, toggleBlacklistProject, createNote, updateNote, deleteNote, removeAttachment,
     patchTodo, addTodo, deleteTodo, postponeTodo, carryOverTodos,
     addFocus, toggleFocus, deleteFocus, createSticky, toggleSticky, toggleStickyComplete, deleteSticky,
     goToProject: (project) => router.push(`/projects/${project.id}`),

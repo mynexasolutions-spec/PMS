@@ -19,7 +19,7 @@ import { request } from "@/lib/api";
 
 const box =
   "flex h-[50px] items-center gap-3 rounded-xl border border-line bg-white px-4 shadow-[0_1px_2px_rgba(16,60,35,0.05)] transition focus-within:border-brand-500 focus-within:ring-[3px] focus-within:ring-brand-100";
-const input = "min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink/40 disabled:opacity-60";
+const input = "min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink/50 disabled:opacity-60";
 
 export default function SuperadminLogin() {
   const router = useRouter();
@@ -88,7 +88,7 @@ export default function SuperadminLogin() {
               Superadmin Username
             </label>
             <div className={`mt-1.5 ${box}`}>
-              <Mail size={18} className="shrink-0 text-ink/50" />
+              <Mail size={18} className="shrink-0 text-ink/60" />
               <input
                 id="sa-email"
                 type="email"
@@ -107,7 +107,7 @@ export default function SuperadminLogin() {
               Password
             </label>
             <div className={`mt-1.5 ${box}`}>
-              <LockKeyhole size={18} className="shrink-0 text-ink/50" />
+              <LockKeyhole size={18} className="shrink-0 text-ink/60" />
               <input
                 ref={passwordRef}
                 id="sa-password"

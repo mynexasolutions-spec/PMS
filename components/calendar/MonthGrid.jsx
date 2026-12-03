@@ -40,7 +40,7 @@ function DayPopover({ date, events, onClose, onOpenDay, onSchedule }) {
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-lg text-ink/50 hover:bg-ink/5 hover:text-ink transition"
+            className="grid h-8 w-8 place-items-center rounded-lg text-ink/60 hover:bg-ink/5 hover:text-ink transition"
             aria-label="Close"
           >
             <X size={18} />

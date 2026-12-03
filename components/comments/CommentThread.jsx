@@ -83,7 +83,7 @@ export default function CommentThread({ scope, refId, placeholder = "Write a com
                     {when.label}
                   </time>
                   {(mine || isManager(currentUser)) && (
-                    <button className="ml-auto rounded p-1 text-ink/40 hover:bg-red-50 hover:text-red-600" aria-label="Delete comment" onClick={() => remove(comment)}>
+                    <button className="ml-auto rounded p-1 text-ink/50 hover:bg-red-50 hover:text-red-600" aria-label="Delete comment" onClick={() => remove(comment)}>
                       <Trash2 size={14} />
                     </button>
                   )}

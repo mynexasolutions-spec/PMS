@@ -215,7 +215,7 @@ export default function ProjectTodoTab({ project }) {
               <button
                 type="button"
                 onClick={() => deleteTodo(todo)}
-                className="grid h-8 w-8 place-items-center rounded-lg text-ink/40 transition hover:bg-red-50 hover:text-red-600"
+                className="grid h-8 w-8 place-items-center rounded-lg text-ink/50 transition hover:bg-red-50 hover:text-red-600"
                 title="Delete to-do"
               >
                 <Trash2 size={15} />

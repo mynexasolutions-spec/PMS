@@ -44,11 +44,15 @@ export async function PATCH(request, { params }) {
   if (body.loggedHours !== undefined && !isNum(body.loggedHours)) return fail("Invalid logged hours.");
   if (body.blockerReason !== undefined && !isText(body.blockerReason)) return fail("Invalid blocker reason.");
   if (body.category !== undefined && !isText(body.category)) return fail("Invalid category.");
+  if (body.description !== undefined && !isText(body.description)) return fail("Invalid description.");
   if (body.assigneeId != null && !(Number.isInteger(body.assigneeId) && getUser(body.assigneeId)?.active)) return fail("Choose an active team member to assign this to.");
 
   const sanitizedBody = { ...body };
   if (sanitizedBody.category !== undefined && typeof sanitizedBody.category === "string") {
     sanitizedBody.category = sanitizedBody.category.trim() || null;
+  }
+  if (typeof sanitizedBody.description === "string") {
+    sanitizedBody.description = sanitizedBody.description.trim() || null;
   }
 
   const task = updateTask(id, sanitizedBody);

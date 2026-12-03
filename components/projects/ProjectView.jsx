@@ -173,7 +173,12 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
       setChatUnreadCount(0);
       request(`/api/projects/${projectId}/chat/unread`, { method: "POST" }).catch(() => {});
     }
-    window.history.replaceState(null, "", id === "kanban" ? `/projects/${projectId}` : `/projects/${projectId}?tab=${id}`);
+    // Only change ?tab=; keep the other params (e.g. task filters shared by the Kanban and Calendar tabs).
+    const params = new URLSearchParams(window.location.search);
+    if (id === "kanban") params.delete("tab");
+    else params.set("tab", id);
+    const query = params.toString();
+    window.history.replaceState(null, "", `/projects/${projectId}${query ? `?${query}` : ""}`);
   }
 
   if (!project || !hasAccess) {
@@ -422,11 +427,11 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
 
       {/* Desktop Navigation Tabs (Sliding Core Daily Tabs + Pinned Manage Dropdown) */}
       <div className="hidden border-b border-line md:block">
-        <div role="tablist" aria-label="Project sections" className="flex items-center justify-between gap-1 overflow-visible">
+        <div role="tablist" aria-label="Project sections" className="flex items-center gap-1 overflow-visible">
           {/* Horizontally sliding / swipeable tabs */}
           <div
             ref={tabsContainerRef}
-            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth"
+            className="min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth"
           >
             {CORE_TABS.map(({ id, label, icon: Icon }) => {
               const active = tab === id;
@@ -461,8 +466,8 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
             })}
           </div>
 
-          {/* Manage / Setup Dropdown (Pinned to the right, outside overflow-x-auto so dropdown never clips!) */}
-          <div className="relative shrink-0 border-l border-line/70 pl-1" ref={moreMenuRef}>
+          {/* Manage / Setup Dropdown (right after the tabs; kept outside overflow-x-auto so the dropdown never clips) */}
+          <div className="relative shrink-0" ref={moreMenuRef}>
             <button
               type="button"
               role="tab"
@@ -494,7 +499,7 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
 
             {/* Dropdown Menu */}
             {moreOpen && (
-              <div className="absolute right-0 top-full z-40 mt-1.5 w-72 rounded-2xl border border-line bg-white p-2 shadow-2xl animate-in fade-in zoom-in-95 duration-100 origin-top-right">
+              <div className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-2xl border border-line bg-white p-2 shadow-2xl animate-in fade-in zoom-in-95 duration-100 origin-top-left">
                 <div className="border-b border-line/60 px-3 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
                     Project Setup & Ops

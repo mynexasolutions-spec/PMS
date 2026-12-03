@@ -648,7 +648,7 @@ function ProjectStorageVaultList({ project, defaultKind = "all" }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search project vault..."
-            className="w-full bg-transparent text-[13.5px] outline-none placeholder:text-ink/40"
+            className="w-full bg-transparent text-[13.5px] outline-none placeholder:text-ink/50"
           />
         </div>
       </div>

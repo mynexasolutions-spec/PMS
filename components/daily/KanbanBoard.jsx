@@ -43,7 +43,7 @@ function KanbanCard({ todo }) {
             <Check size={12} strokeWidth={3.4} />
           </span>
         )}
-        <h4 className={`min-w-0 flex-1 text-[14px] font-medium leading-[1.35] ${todo.done ? "text-ink/50 line-through" : "text-ink"}`}>{todo.title}</h4>
+        <h4 className={`min-w-0 flex-1 text-[14px] font-medium leading-[1.35] ${todo.done ? "text-ink/60 line-through" : "text-ink"}`}>{todo.title}</h4>
         <div className="relative">
           <button
             className="dots-btn -mr-1"

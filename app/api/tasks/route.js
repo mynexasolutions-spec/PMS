@@ -52,6 +52,7 @@ export async function POST(request) {
   try {
     const task = createTask({
       title,
+      description: typeof body.description === "string" ? body.description.trim() || null : null,
       category: typeof body.category === "string" ? body.category.trim() || null : null,
       type: body.type,
       status: body.status,

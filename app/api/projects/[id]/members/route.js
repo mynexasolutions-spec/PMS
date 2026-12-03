@@ -1,5 +1,5 @@
 import { authorize } from "@/lib/auth";
-import { addProjectMember, createNotification, getProject, getProjectMembers, inviteProjectMember, isProjectAdmin, removeProjectMember, updateProjectMemberRole } from "@/lib/db/repo";
+import { addProjectMember, areCollaborators, createNotification, getProject, getProjectMembers, inviteProjectMember, isProjectAdmin, leaveProject, removeProjectMember, updateProjectMemberRole } from "@/lib/db/repo";
 import { getUser, getUserByEmail } from "@/lib/db/users";
 import { fail, idFrom, readJson } from "@/lib/http";
 
@@ -52,6 +52,24 @@ export async function POST(request, { params }) {
     return fail("This user is already a member (or has a pending invitation) in this project.", 400);
   }
 
+  const roleLabel = role === "admin" ? "Project Admin" : "Team Member";
+
+  // Accepted collaborators have already agreed to work with this person, so they join directly.
+  if (areCollaborators(auth.user.id, userId)) {
+    const members = addProjectMember(projectId, userId, role, "accepted");
+    try {
+      createNotification({
+        userId,
+        title: "Added to project",
+        message: `${auth.user.name} added you to "${project.name}" as ${roleLabel}`,
+        link: `/projects/${projectId}`,
+      });
+    } catch (err) {
+      console.error("Failed to notify user:", err);
+    }
+    return Response.json({ members, added: "direct" });
+  }
+
   const members = inviteProjectMember(projectId, userId, role);
 
   try {
@@ -72,7 +90,7 @@ export async function POST(request, { params }) {
     console.error("Failed to notify user:", err);
   }
 
-  return Response.json({ members });
+  return Response.json({ members, added: "invited" });
 }
 
 export async function PATCH(request, { params }) {
@@ -126,20 +144,47 @@ export async function DELETE(request, { params }) {
   const project = projectId !== null ? getProject(projectId) : null;
   if (!project) return fail("Project not found.", 404);
 
-  if (!isProjectAdmin(projectId, auth.user.id)) {
-    return fail("Only a Project Admin can remove members.", 403);
-  }
-
   const url = new URL(request.url);
   const userId = Number(url.searchParams.get("userId"));
   if (!userId) return fail("User ID is required.", 400);
 
+  // Anyone may leave a project themselves; removing someone else needs a Project Admin.
+  if (userId !== auth.user.id && !isProjectAdmin(projectId, auth.user.id)) {
+    return fail("Only a Project Admin can remove members.", 403);
+  }
+
   if (userId === auth.user.id) {
     const currentMembers = getProjectMembers(projectId);
-    const otherAdmins = currentMembers.filter((m) => m.userId !== userId && m.role === "admin");
-    if (otherAdmins.length === 0) {
-      return fail("You cannot leave the project because you are the only Project Admin.", 400);
+    const others = currentMembers.filter((m) => m.userId !== userId && m.status !== "pending");
+    const otherAdmins = others.filter((m) => m.role === "admin");
+    const leaverIsAdmin = isProjectAdmin(projectId, userId);
+
+    if (leaverIsAdmin && others.length === 0) {
+      return fail("You are the only member of this project. Add someone first, or delete the project instead.", 400);
     }
+
+    let newAdminId = null;
+    if (leaverIsAdmin && otherAdmins.length === 0) {
+      newAdminId = Number(url.searchParams.get("newAdminId")) || null;
+      if (!newAdminId) return fail("Choose a new Project Admin before you leave.", 400);
+      if (!others.some((m) => m.userId === newAdminId)) return fail("The new Project Admin must be an active member of this project.", 400);
+    }
+
+    const members = leaveProject(projectId, userId, newAdminId, otherAdmins[0]?.userId ?? null);
+
+    if (newAdminId) {
+      try {
+        createNotification({
+          userId: newAdminId,
+          title: "You are now Project Admin",
+          message: `${auth.user.name} left "${project.name}" and made you its Project Admin.`,
+          link: `/projects/${projectId}`,
+        });
+      } catch (err) {
+        console.error("Failed to notify user:", err);
+      }
+    }
+    return Response.json({ members });
   }
 
   const members = removeProjectMember(projectId, userId);

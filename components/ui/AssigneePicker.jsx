@@ -265,7 +265,7 @@ export default function AssigneePicker({
                     }
                   }}
                   placeholder="Search member by name or email..."
-                  className="w-full bg-transparent pl-2 pr-6 text-[13px] font-medium text-ink outline-none placeholder:text-ink/40"
+                  className="w-full bg-transparent pl-2 pr-6 text-[13px] font-medium text-ink outline-none placeholder:text-ink/50"
                 />
                 {searchQuery && (
                   <button
@@ -356,7 +356,7 @@ export default function AssigneePicker({
                     </>
                   ) : (
                     <>
-                      <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border border-dashed border-ink/30 bg-slate-50 text-ink/50">
+                      <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border border-dashed border-ink/30 bg-slate-50 text-ink/60">
                         <UserPlus size={13} />
                       </span>
                       <div className="min-w-0">
@@ -369,7 +369,7 @@ export default function AssigneePicker({
 
                 <ChevronDown
                   size={16}
-                  className={`shrink-0 text-ink/50 transition-transform duration-150 ${
+                  className={`shrink-0 text-ink/60 transition-transform duration-150 ${
                     dropdownOpen ? "rotate-180" : ""
                   }`}
                 />

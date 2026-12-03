@@ -268,7 +268,7 @@ export default function ProjectChatTab({ project, onMessagesRead }) {
           <button
             type="button"
             onClick={() => fetchMessages(true)}
-            className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-lg text-ink/50 hover:bg-black/5 hover:text-ink transition"
+            className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-lg text-ink/60 hover:bg-black/5 hover:text-ink transition"
             title="Refresh chat"
           >
             <RotateCcw size={14} className="sm:h-[15px] sm:w-[15px]" />
@@ -422,7 +422,7 @@ export default function ProjectChatTab({ project, onMessagesRead }) {
           <button
             type="button"
             onClick={() => setShowEmojis((v) => !v)}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink/50 hover:text-ink hover:bg-black/5 transition"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink/60 hover:text-ink hover:bg-black/5 transition"
             title="Add emoji"
           >
             <Smile size={20} />

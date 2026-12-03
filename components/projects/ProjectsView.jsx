@@ -543,7 +543,7 @@ export default function ProjectsView() {
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="grid h-5 w-5 place-items-center rounded-md text-ink/40 hover:text-ink"
+                className="grid h-5 w-5 place-items-center rounded-md text-ink/50 hover:text-ink"
                 title="Clear search"
               >
                 <X size={13} />

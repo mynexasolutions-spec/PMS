@@ -210,7 +210,7 @@ export default function TaskDetailModal() {
                     closeTaskDetail();
                   }
                 }}
-                className="grid h-8 w-8 place-items-center rounded-xl text-ink/40 hover:bg-rose-50 hover:text-rose-600 transition"
+                className="grid h-8 w-8 place-items-center rounded-xl text-ink/50 hover:bg-rose-50 hover:text-rose-600 transition"
                 title="Delete task"
               >
                 <Trash2 size={15} />
@@ -220,7 +220,7 @@ export default function TaskDetailModal() {
             <button
               type="button"
               onClick={closeTaskDetail}
-              className="grid h-8 w-8 place-items-center rounded-xl text-ink/50 hover:bg-black/5 hover:text-ink transition"
+              className="grid h-8 w-8 place-items-center rounded-xl text-ink/60 hover:bg-black/5 hover:text-ink transition"
               aria-label="Close"
             >
               <X size={18} />
@@ -356,7 +356,7 @@ export default function TaskDetailModal() {
                             <button
                               type="button"
                               onClick={() => openTaskDetail(sub)}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-ink/40 hover:text-brand-700 transition"
+                              className="opacity-0 group-hover:opacity-100 p-1 text-ink/50 hover:text-brand-700 transition"
                               title="View details"
                             >
                               <ExternalLink size={12} />
@@ -472,7 +472,7 @@ export default function TaskDetailModal() {
               <div className="space-y-2 border-t border-line/75 pt-3">
                 <div className="flex items-center justify-between text-[12.5px]">
                   <span className="flex items-center gap-1.5 font-medium text-muted">
-                    <Calendar size={13} className="text-ink/50" /> Start Date
+                    <Calendar size={13} className="text-ink/60" /> Start Date
                   </span>
                   <span className="font-semibold text-ink">
                     {formatDisplayDate(task.startDate) || (
@@ -483,7 +483,7 @@ export default function TaskDetailModal() {
 
                 <div className="flex items-center justify-between text-[12.5px]">
                   <span className="flex items-center gap-1.5 font-medium text-muted">
-                    <Clock size={13} className="text-ink/50" /> End Date
+                    <Clock size={13} className="text-ink/60" /> End Date
                   </span>
                   <span className="font-semibold text-ink">
                     {formatDisplayDate(task.dueAt) || (
@@ -498,7 +498,7 @@ export default function TaskDetailModal() {
                 <div className="border-t border-line/75 pt-3">
                   <div className="flex items-center gap-2 text-[12.5px]">
                     <span className="flex items-center gap-1.5 font-medium text-muted">
-                      <FolderKanban size={13} className="text-ink/50" /> Project
+                      <FolderKanban size={13} className="text-ink/60" /> Project
                     </span>
                     <span className="ml-auto font-semibold text-ink truncate max-w-[140px]">
                       {project.name}

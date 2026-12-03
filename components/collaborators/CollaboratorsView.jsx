@@ -72,7 +72,7 @@ function AddCollaboratorModal({ onClose }) {
               placeholder="name@company.com"
               className="w-full pl-10 pr-3"
             />
-            <Mail size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/40 pointer-events-none" />
+            <Mail size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/50 pointer-events-none" />
           </div>
         </label>
 
@@ -336,7 +336,7 @@ export default function CollaboratorsView() {
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <item.Icon size={16} className={isSelected ? "text-brand-700 shrink-0" : "text-ink/50 shrink-0"} />
+                    <item.Icon size={16} className={isSelected ? "text-brand-700 shrink-0" : "text-ink/60 shrink-0"} />
                     <span className="truncate">{item.label}</span>
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
@@ -428,12 +428,12 @@ export default function CollaboratorsView() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3 h-[40px] sm:h-[42px] text-[13.5px] sm:text-[14.5px] rounded-xl border border-line bg-white shadow-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               />
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/40 pointer-events-none" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/50 pointer-events-none" />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink"
                 >
                   <X size={15} />
                 </button>
@@ -532,7 +532,7 @@ export default function CollaboratorsView() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-bold text-ink truncate">{req.name}</p>
                         <p className="text-[13px] text-muted truncate">{req.email}</p>
-                        <p className="text-[11.5px] text-ink/50 mt-0.5">
+                        <p className="text-[11.5px] text-ink/60 mt-0.5">
                           Sent invitation on {new Date(req.createdAt).toLocaleDateString()}
                         </p>
                       </div>

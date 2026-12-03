@@ -1,7 +1,7 @@
 "use client";
 
 // Project Calendar Tab with date-click event creation
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   CalendarClock,
   ChevronDown,
@@ -20,6 +20,10 @@ import {
   Timer,
   Trash2,
   X,
+  Flame,
+  Layers,
+  Tag,
+  User,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { longDate, parseLocalDate, shiftDate, startOfDay, toLocalDate } from "@/lib/datetime";
@@ -27,6 +31,21 @@ import { buildEvents, formatClock } from "@/components/calendar/events";
 import MonthGrid from "@/components/calendar/MonthGrid";
 import { AgendaView, WeekView } from "@/components/calendar/Views";
 import { request } from "@/lib/api";
+import {
+  EMPTY_FILTERS,
+  FilterDropdown,
+  PRIORITY_OPTIONS,
+  dateMarks,
+  isBlockedTask,
+  matchesFilters,
+  readFiltersFromUrl,
+  writeFiltersToUrl,
+} from "@/components/issues/taskFilters";
+
+const SHOW_OPTIONS = [
+  { value: "tasks", label: "Tasks only" },
+  { value: "events", label: "Events only" },
+];
 
 const EVENT_TYPES = [
   { id: "meeting", label: "Meeting / Call", icon: PhoneCall, badge: "bg-blue-100 text-blue-800 border-blue-200" },
@@ -49,7 +68,7 @@ function addMonths(iso, amount) {
 }
 
 export default function ProjectCalendarTab({ project }) {
-  const { tasks, now, todayDate, notify, currentUser, confirmDialog } = useApp();
+  const { tasks, now, todayDate, notify, currentUser, confirmDialog, users } = useApp();
   const [picked, setPicked] = useState(null);
   const [view, setView] = useState("month"); // "month" | "week" | "agenda"
   const [customEvents, setCustomEvents] = useState([]);
@@ -85,11 +104,99 @@ export default function ProjectCalendarTab({ project }) {
   }, [project.id]);
 
   // Filter tasks to only this project
-  const projectTasks = useMemo(() => tasks.filter((t) => t.projectId === project.id), [tasks, project.id]);
+  const allProjectTasks = useMemo(() => tasks.filter((t) => t.projectId === project.id), [tasks, project.id]);
+
+  // ---- Filters (shared with the Kanban tab through the URL) ----
+  // Task filters apply to tasks only; project events (meetings, milestones…) stay visible unless "Tasks only" is chosen.
+  // The Kanban "Due" filter is kept in the URL but ignored here: the calendar itself is the date view.
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [show, setShow] = useState(""); // "" (all) | "tasks" | "events"
+  const filtersLoaded = useRef(false);
+  const setFilter = (patch) => setFilters((current) => ({ ...current, ...patch }));
+
+  useEffect(() => {
+    setFilters(readFiltersFromUrl());
+    const s = new URLSearchParams(window.location.search).get("show");
+    setShow(SHOW_OPTIONS.some((o) => o.value === s) ? s : "");
+    filtersLoaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!filtersLoaded.current) return;
+    writeFiltersToUrl(filters);
+    const url = new URL(window.location.href);
+    if (show) url.searchParams.set("show", show);
+    else url.searchParams.delete("show");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [filters, show]);
+
+  const marks = useMemo(() => dateMarks(), []);
+  const calendarFilters = { ...filters, due: "", dueFrom: "", dueTo: "" };
+  const taskFilterCount =
+    (filters.assignee.length ? 1 : 0) + (filters.priority.length ? 1 : 0) + (filters.category ? 1 : 0) + (filters.blocked ? 1 : 0);
+  const activeFilterCount = taskFilterCount + (show ? 1 : 0);
+
+  const projectTasks = useMemo(
+    () => (taskFilterCount ? allProjectTasks.filter((t) => matchesFilters(t, calendarFilters, marks)) : allProjectTasks),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allProjectTasks, filters, marks, taskFilterCount],
+  );
+
+  const assigneeOptions = useMemo(() => {
+    const counts = new Map();
+    allProjectTasks.forEach((t) => {
+      const key = t.assigneeId == null ? "none" : t.assigneeId;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    const others = [...counts.keys()]
+      .filter((k) => k !== "none" && k !== currentUser?.id)
+      .map((id) => ({ value: id, label: users?.find((u) => u.id === id)?.name || `User #${id}`, count: counts.get(id) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return [
+      ...(currentUser ? [{ value: currentUser.id, label: "Me", count: counts.get(currentUser.id) || 0 }] : []),
+      { value: "none", label: "Unassigned", count: counts.get("none") || 0 },
+      ...others,
+    ];
+  }, [allProjectTasks, users, currentUser]);
+
+  const categories = useMemo(
+    () => [...new Set(allProjectTasks.map((t) => (typeof t.category === "string" ? t.category.trim() : "")).filter(Boolean))].sort(),
+    [allProjectTasks],
+  );
+
+  const myCount = allProjectTasks.filter((t) => t.assigneeId === currentUser?.id).length;
+  const highCount = allProjectTasks.filter((t) => t.priority === "high").length;
+  const blockedCount = allProjectTasks.filter(isBlockedTask).length;
+  const onlyMine = filters.assignee.length === 1 && filters.assignee[0] === currentUser?.id;
+  const onlyHigh = filters.priority.length === 1 && filters.priority[0] === "high";
+  const clearFilters = () => {
+    setFilters((current) => ({ ...EMPTY_FILTERS, due: current.due, dueFrom: current.dueFrom, dueTo: current.dueTo }));
+    setShow("");
+  };
+
+  const activeTags = [
+    filters.assignee.length && {
+      key: "assignee",
+      label: `Assignee: ${filters.assignee.map((v) => assigneeOptions.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+      clear: () => setFilter({ assignee: [] }),
+    },
+    filters.priority.length && {
+      key: "priority",
+      label: `Priority: ${filters.priority.map((v) => PRIORITY_OPTIONS.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+      clear: () => setFilter({ priority: [] }),
+    },
+    filters.category && { key: "category", label: `Category: ${filters.category}`, clear: () => setFilter({ category: "" }) },
+    filters.blocked && { key: "blocked", label: "Blocked only", clear: () => setFilter({ blocked: false }) },
+    show && { key: "show", label: SHOW_OPTIONS.find((o) => o.value === show)?.label, clear: () => setShow("") },
+  ].filter(Boolean);
+
+  const chipClass = (on, onColor = "bg-ink text-white shadow-xs") =>
+    `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
+      on ? onColor : "bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]"
+    }`;
 
   // Combine task deadlines + custom project events
   const combinedEvents = useMemo(() => {
-    const taskEvents = buildEvents({ tasks: projectTasks, todos: [] });
+    const taskEvents = show === "events" ? [] : buildEvents({ tasks: projectTasks, todos: [] });
 
     const formattedCustom = customEvents.map((e) => ({
       id: `event-${e.id}`,
@@ -109,8 +216,8 @@ export default function ProjectCalendarTab({ project }) {
       createdBy: e.createdBy,
     }));
 
-    return [...taskEvents, ...formattedCustom];
-  }, [projectTasks, customEvents, project.id, project.name]);
+    return [...taskEvents, ...(show === "tasks" ? [] : formattedCustom)];
+  }, [projectTasks, customEvents, project.id, project.name, show]);
 
   const floor = now ? startOfDay(now).getTime() : null;
   const sortKey = (event) => `${event.date} ${event.time ?? ""}`;
@@ -239,6 +346,97 @@ export default function ProjectCalendarTab({ project }) {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* ---------------- 1b. FILTERS (same as the Kanban board, minus Due; plus Show) ---------------- */}
+      <div className="panel space-y-2.5 p-3 sm:p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="-mx-0.5 flex items-center gap-1.5 overflow-x-auto px-0.5 no-scrollbar">
+            <button onClick={clearFilters} className={chipClass(activeFilterCount === 0)}>
+              All
+            </button>
+            <button onClick={() => setFilter({ assignee: onlyMine ? [] : [currentUser?.id] })} className={chipClass(onlyMine)}>
+              <User size={13} /> My tasks ({myCount})
+            </button>
+            <button onClick={() => setFilter({ priority: onlyHigh ? [] : ["high"] })} className={chipClass(onlyHigh, "bg-amber-600 text-white shadow-xs")}>
+              <Flame size={13} /> High priority ({highCount})
+            </button>
+            <button
+              onClick={() => setFilter({ blocked: !filters.blocked })}
+              className={chipClass(filters.blocked, "bg-rose-600 text-white shadow-xs")}
+            >
+              <AlertCircle size={13} /> Blocked ({blockedCount})
+            </button>
+          </div>
+
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            <FilterDropdown
+              label="Assignee"
+              icon={User}
+              multi
+              options={assigneeOptions}
+              value={filters.assignee}
+              onChange={(assignee) => setFilter({ assignee })}
+            />
+            <FilterDropdown
+              label="Priority"
+              icon={Flame}
+              multi
+              options={PRIORITY_OPTIONS.map((o) => ({ ...o, count: allProjectTasks.filter((t) => t.priority === o.value).length }))}
+              value={filters.priority}
+              onChange={(priority) => setFilter({ priority })}
+            />
+            {categories.length > 0 && (
+              <FilterDropdown
+                label="Category"
+                icon={Tag}
+                options={categories.map((cat) => ({ value: cat, label: cat, count: allProjectTasks.filter((t) => t.category === cat).length }))}
+                value={filters.category}
+                onChange={(category) => setFilter({ category })}
+              />
+            )}
+            <FilterDropdown
+              label="Show"
+              icon={Layers}
+              align="right"
+              options={[
+                { ...SHOW_OPTIONS[0], count: allProjectTasks.filter((t) => t.dueAt).length },
+                { ...SHOW_OPTIONS[1], count: customEvents.length },
+              ]}
+              value={show}
+              onChange={setShow}
+            />
+          </div>
+        </div>
+
+        {activeTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeTags.map((tag) => (
+              <span
+                key={tag.key}
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-brand-200 bg-brand-50 py-0.5 pl-2.5 pr-1 text-[12px] font-semibold text-brand-900"
+              >
+                <span className="truncate">{tag.label}</span>
+                <button
+                  type="button"
+                  onClick={tag.clear}
+                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full text-brand-700 hover:bg-brand-100"
+                  title="Remove filter"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+            <button type="button" onClick={clearFilters} className="ml-1 text-[12px] font-semibold text-muted underline hover:text-ink">
+              Clear all
+            </button>
+            {taskFilterCount > 0 && show !== "events" && (
+              <span className="text-[12px] font-medium text-muted">
+                · {projectTasks.length} of {allProjectTasks.length} tasks
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ---------------- 2. UPCOMING DROPDOWN ---------------- */}
@@ -381,7 +579,7 @@ export default function ProjectCalendarTab({ project }) {
               <button
                 type="button"
                 onClick={() => setSelectedDate(null)}
-                className="grid h-8 w-8 place-items-center rounded-lg text-ink/50 hover:bg-black/5 hover:text-ink transition"
+                className="grid h-8 w-8 place-items-center rounded-lg text-ink/60 hover:bg-black/5 hover:text-ink transition"
               >
                 <X size={18} />
               </button>
@@ -432,7 +630,7 @@ export default function ProjectCalendarTab({ project }) {
                             <button
                               type="button"
                               onClick={() => handleDeleteEvent(item.rawId)}
-                              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink/40 hover:text-red-600 hover:bg-red-50 transition"
+                              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink/50 hover:text-red-600 hover:bg-red-50 transition"
                               title="Delete event"
                             >
                               <Trash2 size={13} />

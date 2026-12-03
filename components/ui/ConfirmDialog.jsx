@@ -115,7 +115,7 @@ export default function ConfirmDialog({ state, onClose }) {
         <button
           type="button"
           onClick={() => onClose?.(false)}
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-xl text-ink/40 hover:bg-black/5 hover:text-ink transition focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-xl text-ink/50 hover:bg-black/5 hover:text-ink transition focus:outline-none focus:ring-2 focus:ring-brand-500"
           aria-label="Close dialog"
         >
           <X size={17} />

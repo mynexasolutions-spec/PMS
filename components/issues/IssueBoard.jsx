@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Plus,
   ArrowLeft,
@@ -23,11 +23,32 @@ import {
   Eye,
   Search,
   Calendar,
+  CalendarClock,
+  Tag,
+  SlidersHorizontal,
+  Trash2,
+  Ellipsis,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import CommentButton from "@/components/comments/CommentButton";
 import AssigneePicker from "@/components/ui/AssigneePicker";
+import AiTaskAgent from "@/components/ai/AiTaskAgent";
 import { can } from "@/lib/permissions";
+import {
+  DUE_OPTIONS,
+  DueFilterDropdown,
+  EMPTY_FILTERS,
+  customRangeLabel,
+  FilterDropdown,
+  PRIORITY_OPTIONS,
+  countActiveFilters,
+  dateMarks,
+  isBlockedTask,
+  matchesDue,
+  matchesFilters,
+  readFiltersFromUrl,
+  writeFiltersToUrl,
+} from "@/components/issues/taskFilters";
 
 const columns = [
   { id: "todo", label: "To do", hint: "Ready to start", dot: "bg-slate-400", badge: "bg-slate-200/70 text-slate-700", border: "border-slate-200/80", bg: "bg-[#f8fafc]" },
@@ -39,8 +60,128 @@ const columns = [
 const STATUS_ORDER = ["todo", "progress", "review", "done"];
 const priorityDot = { high: "#e5484d", medium: "#f0a020", low: "#2e9e4f" };
 
+const PRIORITY_BADGE = {
+  high: "border-rose-200 bg-rose-50 text-rose-700",
+  medium: "border-amber-200 bg-amber-50 text-amber-800",
+  low: "border-emerald-200 bg-emerald-50 text-emerald-700",
+};
+
+const localYmd = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const shortDay = (ymd) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(y, m - 1, d));
+};
+
+/** Card date label and tone: "Overdue · 30 Nov" (red), "Due today"/"Due tomorrow" (amber), else "Due 30 Nov". */
+function getDueInfo(task) {
+  const due = task.dueAt ? task.dueAt.slice(0, 10) : "";
+  const start = task.startDate ? task.startDate.slice(0, 10) : "";
+  if (!due && !start) return null;
+  const tooltip = `Start: ${start ? shortDay(start) : "—"} · Due: ${due ? shortDay(due) : "—"}`;
+  if (!due) return { label: `Starts ${shortDay(start)}`, tone: "text-ink/60", tooltip };
+
+  const now = new Date();
+  const today = localYmd(now);
+  const tomorrowDate = new Date(now);
+  tomorrowDate.setDate(now.getDate() + 1);
+  const tomorrow = localYmd(tomorrowDate);
+
+  if (task.status !== "done") {
+    if (due < today) return { label: `Overdue · ${shortDay(due)}`, tone: "text-rose-600 font-bold", tooltip };
+    if (due === today) return { label: "Due today", tone: "text-amber-700 font-bold", tooltip };
+    if (due === tomorrow) return { label: "Due tomorrow", tone: "text-amber-700 font-semibold", tooltip };
+  }
+  return { label: `Due ${shortDay(due)}`, tone: "text-ink/60", tooltip };
+}
+
 function getEffectiveColumnId(status) {
   return status === "blocked" ? "progress" : status;
+}
+
+/** The card's "⋯" menu: move left / right and delete. Positioned fixed so card and column overflow never clip it. */
+function CardActionsMenu({ canMoveLeft, canMoveRight, leftLabel, rightLabel, canDelete, onMoveLeft, onMoveRight, onDelete }) {
+  const [pos, setPos] = useState(null);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    const onDown = (e) => {
+      if (menuRef.current?.contains(e.target) || buttonRef.current?.contains(e.target)) return;
+      close();
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [pos]);
+
+  if (!canMoveLeft && !canMoveRight && !canDelete) return null;
+
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition";
+  const run = (fn) => (e) => {
+    e.stopPropagation();
+    setPos(null);
+    fn(e);
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`grid h-7 w-7 place-items-center rounded-lg transition ${pos ? "bg-black/5 text-ink" : "text-ink/45 hover:text-ink hover:bg-black/5"}`}
+        title="More actions"
+        aria-haspopup="menu"
+        aria-expanded={Boolean(pos)}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (pos) return setPos(null);
+          const r = e.currentTarget.getBoundingClientRect();
+          const menuHeight = 140;
+          const openUp = window.innerHeight - r.bottom < menuHeight + 12;
+          setPos({ right: Math.max(8, window.innerWidth - r.right), top: openUp ? undefined : r.bottom + 4, bottom: openUp ? window.innerHeight - r.top + 4 : undefined });
+        }}
+      >
+        <Ellipsis size={16} />
+      </button>
+      {pos && (
+        <div
+          ref={menuRef}
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+          style={{ position: "fixed", right: pos.right, top: pos.top, bottom: pos.bottom }}
+          className="z-[60] w-[190px] rounded-xl border border-line bg-white p-1 shadow-xl"
+        >
+          {canMoveLeft && (
+            <button type="button" role="menuitem" className={`${item} text-ink/80 hover:bg-slate-50`} onClick={run(onMoveLeft)}>
+              <ArrowLeft size={15} className="shrink-0 text-ink/55" /> <span className="truncate">Move to {leftLabel}</span>
+            </button>
+          )}
+          {canMoveRight && (
+            <button type="button" role="menuitem" className={`${item} text-ink/80 hover:bg-slate-50`} onClick={run(onMoveRight)}>
+              <ArrowRight size={15} className="shrink-0 text-ink/55" /> <span className="truncate">Move to {rightLabel}</span>
+            </button>
+          )}
+          {canDelete && (
+            <>
+              {(canMoveLeft || canMoveRight) && <hr className="my-1 border-line/70" />}
+              <button type="button" role="menuitem" className={`${item} text-rose-600 hover:bg-rose-50`} onClick={run(onDelete)}>
+                <Trash2 size={15} className="shrink-0" /> Delete task
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 function IssueCard({
@@ -73,6 +214,7 @@ function IssueCard({
   };
 
   const isDraggable = !hasSubtasks;
+  const dueInfo = getDueInfo(task);
 
   return (
     <article
@@ -88,7 +230,7 @@ function IssueCard({
       onClick={() => {
         openTaskDetail(task);
       }}
-      className={`group relative overflow-hidden rounded-xl border bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all hover:shadow-md hover:border-slate-300 ${
+      className={`@container group relative overflow-hidden rounded-xl border bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all hover:shadow-md hover:border-slate-300 ${
         isDraggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer select-none"
       } ${
         isSubtask ? "border-slate-200/85 bg-[#fcfdfd]" : "border-slate-200/90"
@@ -97,59 +239,15 @@ function IssueCard({
       }`}
       style={{ borderLeftWidth: "4px", borderLeftColor: isBlocked ? "#e11d48" : priorityDot[task.priority] || "#3b82f6" }}
     >
-      {/* Floating Action Bar */}
+      {/* Sizes follow the card's own width (container queries), not the screen, so cards fit with the sidebar open or closed. */}
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="absolute top-2 right-2 hidden group-hover:flex items-center gap-0.5 rounded-lg border border-line/80 bg-white/95 px-1 py-0.5 shadow-md backdrop-blur-xs z-10"
+        className={`flex flex-col px-[18px] py-5 @max-[340px]:px-3.5 @max-[340px]:py-4 @min-[440px]:p-[22px] ${
+          isSubtask ? "" : "min-h-[150px]"
+        }`}
       >
-        {canMoveLeft && (
-          <button
-            className="grid h-5 w-5 place-items-center rounded-md text-ink/65 hover:text-ink hover:bg-black/5"
-            title={`Move to ${columns.find((c) => c.id === STATUS_ORDER[statusIndex - 1])?.label}`}
-            onClick={moveLeft}
-          >
-            <ArrowLeft size={12} />
-          </button>
-        )}
-        {canMoveRight && (
-          <button
-            className="grid h-5 w-5 place-items-center rounded-md text-ink/65 hover:text-ink hover:bg-black/5"
-            title={`Move to ${columns.find((c) => c.id === STATUS_ORDER[statusIndex + 1])?.label}`}
-            onClick={moveRight}
-          >
-            <ArrowRight size={12} />
-          </button>
-        )}
-        {!isSubtask && (
-          <button
-            className="grid h-5 w-5 place-items-center rounded-md text-ink/65 hover:text-brand-700 hover:bg-[#e8f6ec]"
-            title="Create subtask"
-            onClick={() => openIssueModal(task, targetProjectId || task.projectId, null, null, columnId || task.status)}
-          >
-            <Plus size={12} />
-          </button>
-        )}
-        <button
-          className="grid h-5 w-5 place-items-center rounded-md text-ink/65 hover:text-brand-700 hover:bg-black/5"
-          title="Edit task"
-          onClick={() => openIssueModal(null, targetProjectId || task.projectId, null, task)}
-        >
-          <Edit3 size={11} />
-        </button>
-        {can.deleteTask(currentUser, task) && (
-          <button
-            className="grid h-5 w-5 place-items-center rounded-md text-ink/40 hover:text-red-600 hover:bg-red-50"
-            title="Delete task"
-            onClick={() => deleteTask(task)}
-          >
-            <X size={12} />
-          </button>
-        )}
-      </div>
-
-      {/* Top Header: Dropdown Toggle + Subtask Stage Count (for main tasks with subtasks) + Issue Key */}
-      <div className="flex items-center justify-between gap-2 pr-1">
-        <div className="flex items-center gap-1.5 min-w-0">
+      {/* Top Header: subtask count + issue key on the left; Subtask (+), Edit and the "⋯" menu always visible on the right. */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           {hasSubtasks && (
             <button
               type="button"
@@ -157,14 +255,14 @@ function IssueCard({
                 e.stopPropagation();
                 onToggleExpand?.();
               }}
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[12px] font-bold transition ${
                 isExpanded
                   ? "border-brand-300 bg-[#e8f6ec] text-brand-900"
                   : "border-slate-200 bg-slate-100/90 text-slate-700 hover:bg-slate-200/80"
               }`}
               title={isExpanded ? "Hide subtasks in this stage" : "Show subtasks in this stage"}
             >
-              {isExpanded ? <ChevronDown size={13} className="shrink-0" /> : <ChevronRight size={13} className="shrink-0" />}
+              {isExpanded ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
               <span>
                 {stageSubtaskCount}/{totalSubtaskCount}
               </span>
@@ -175,11 +273,40 @@ function IssueCard({
               e.stopPropagation();
               openTaskDetail(task);
             }}
-            className="text-[12px] font-mono font-semibold text-brand-800 hover:text-brand-900 hover:underline transition whitespace-nowrap"
+            className="min-w-0 truncate text-[13px] @max-[340px]:text-[12.5px] @min-[440px]:text-[13.5px] font-mono font-semibold text-brand-800 hover:text-brand-900 hover:underline transition"
             title="Click to view task details"
           >
             {isSubtask ? subtaskNumber : task.issueKey}
           </button>
+        </div>
+
+        <div onClick={(e) => e.stopPropagation()} className="-mr-1 -my-1 flex shrink-0 items-center gap-0.5">
+          {!isSubtask && (
+            <button
+              className="grid h-7 w-7 place-items-center rounded-lg text-ink/45 hover:text-brand-700 hover:bg-[#e8f6ec] transition"
+              title="Create subtask"
+              onClick={() => openIssueModal(task, targetProjectId || task.projectId, null, null, columnId || task.status)}
+            >
+              <Plus size={16} />
+            </button>
+          )}
+          <button
+            className="grid h-7 w-7 place-items-center rounded-lg text-ink/45 hover:text-brand-700 hover:bg-[#e8f6ec] transition"
+            title="Edit task"
+            onClick={() => openIssueModal(null, targetProjectId || task.projectId, null, task)}
+          >
+            <Edit3 size={14} />
+          </button>
+          <CardActionsMenu
+            canMoveLeft={canMoveLeft}
+            canMoveRight={canMoveRight}
+            leftLabel={columns.find((c) => c.id === STATUS_ORDER[statusIndex - 1])?.label}
+            rightLabel={columns.find((c) => c.id === STATUS_ORDER[statusIndex + 1])?.label}
+            canDelete={can.deleteTask(currentUser, task)}
+            onMoveLeft={moveLeft}
+            onMoveRight={moveRight}
+            onDelete={() => deleteTask(task)}
+          />
         </div>
       </div>
 
@@ -189,11 +316,21 @@ function IssueCard({
           e.stopPropagation();
           openTaskDetail(task);
         }}
-        className="mt-1.5 text-[13.5px] font-semibold text-ink/90 leading-[1.35] line-clamp-2 hover:text-brand-700 transition cursor-pointer"
-        title="Click to view task details"
+        className="mt-2.5 text-[16px] @max-[340px]:text-[15px] @min-[440px]:text-[17px] font-semibold text-ink/90 leading-snug line-clamp-3 hover:text-brand-700 transition cursor-pointer"
+        title={task.title}
       >
         {task.title}
       </h4>
+
+      {/* Description preview */}
+      {task.description && (
+        <p
+          className="mt-2 text-[14px] @max-[340px]:text-[13.5px] @min-[440px]:text-[14.5px] font-medium leading-relaxed text-ink/70 line-clamp-2 whitespace-pre-line"
+          title={task.description}
+        >
+          {task.description}
+        </p>
+      )}
 
       {/* Blocker Alert Banner on Card */}
       {isBlocked && (
@@ -222,43 +359,44 @@ function IssueCard({
         </div>
       )}
 
-      {/* Bottom Footer */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-line/60 pt-2 text-[11px] text-ink/65"
-      >
-        <div className="flex min-w-0 items-center gap-1.5 truncate">
-          <i
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ background: priorityDot[task.priority] }}
+      {/* Spacer keeps the footer at the bottom of taller cards */}
+      <div className="min-h-4 flex-1" />
+
+      {/* Bottom Footer: priority + due date on the first line, comments + assignee on the second */}
+      <div onClick={(e) => e.stopPropagation()} className="space-y-2.5 border-t border-line/60 pt-3 text-[13px] text-ink/65">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[13px] @max-[340px]:text-[12.5px] @min-[440px]:text-[13.5px] font-semibold capitalize ${
+              PRIORITY_BADGE[task.priority] || "border-slate-200 bg-slate-50 text-slate-700"
+            }`}
             title={`${task.priority} priority`}
-          />
-          <span className="capitalize font-semibold text-ink/80 text-[11.5px]">{task.priority}</span>
-          {(task.startDate || task.dueAt) && (
+          >
+            <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: priorityDot[task.priority] }} />
+            {task.priority}
+          </span>
+          {dueInfo && (
             <span
-              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-ink/55 truncate border-l border-line/70 pl-1.5"
-              title={`Start: ${task.startDate ? task.startDate.slice(0, 10) : 'None'} | Due: ${task.dueAt ? task.dueAt.slice(0, 10) : 'None'}`}
+              className={`inline-flex items-center gap-1 whitespace-nowrap text-[13px] @max-[340px]:text-[12.5px] @min-[440px]:text-[13.5px] font-medium ${dueInfo.tone}`}
+              title={dueInfo.tooltip}
             >
-              <Calendar size={11} className="shrink-0 text-brand-700" />
-              <span className="truncate">
-                {task.startDate && task.dueAt
-                  ? `${task.startDate.slice(5, 10)} → ${task.dueAt.slice(5, 10)}`
-                  : (task.dueAt ? task.dueAt.slice(5, 10) : task.startDate.slice(5, 10))}
-              </span>
+              <Calendar size={13} className="shrink-0" />
+              <span>{dueInfo.label}</span>
             </span>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <CommentButton
-            scope="task"
-            refId={task.id}
-            title={isSubtask ? `${subtaskNumber} · ${task.title}` : `${task.issueKey} · ${task.title}`}
-          />
+        <div className="flex items-center justify-between gap-2">
+          <div className="-ml-1.5">
+            <CommentButton
+              scope="task"
+              refId={task.id}
+              title={isSubtask ? `${subtaskNumber} · ${task.title}` : `${task.issueKey} · ${task.title}`}
+            />
+          </div>
           {task.projectId != null && (
             <AssigneePicker
               align="right"
-              size={20}
+              size={26}
               value={task.assigneeId}
               projectId={targetProjectId || task.projectId}
               taskKey={isSubtask ? String(subtaskNumber) : task.issueKey}
@@ -267,6 +405,7 @@ function IssueCard({
             />
           )}
         </div>
+      </div>
       </div>
     </article>
   );
@@ -462,7 +601,7 @@ function TaskTableView({
                                   <button
                                     type="button"
                                     onClick={() => openIssueModal(parentTask, targetProjectId || parentTask.projectId, null, null, column.id)}
-                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-[#e8f6ec] hover:text-brand-700 transition"
+                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink/60 hover:bg-[#e8f6ec] hover:text-brand-700 transition"
                                     title="Create subtask"
                                   >
                                     <Plus size={14} />
@@ -471,7 +610,7 @@ function TaskTableView({
                                   <button
                                     type="button"
                                     onClick={() => openIssueModal(null, targetProjectId || parentTask.projectId, null, parentTask)}
-                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-black/5 hover:text-ink transition"
+                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink/60 hover:bg-black/5 hover:text-ink transition"
                                     title="Edit task"
                                   >
                                     <Edit3 size={13} />
@@ -480,7 +619,7 @@ function TaskTableView({
                                     <button
                                       type="button"
                                       onClick={() => deleteTask(parentTask)}
-                                      className="grid h-7 w-7 place-items-center rounded-lg text-ink/40 hover:bg-red-50 hover:text-red-600 transition"
+                                      className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-red-50 hover:text-red-600 transition"
                                       title="Delete task"
                                     >
                                       <X size={14} />
@@ -585,7 +724,7 @@ function TaskTableView({
                                       <button
                                         type="button"
                                         onClick={() => openIssueModal(null, targetProjectId || subtask.projectId, null, subtask)}
-                                        className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-black/5 hover:text-ink transition"
+                                        className="grid h-7 w-7 place-items-center rounded-lg text-ink/60 hover:bg-black/5 hover:text-ink transition"
                                         title="Edit subtask"
                                       >
                                         <Edit3 size={13} />
@@ -594,7 +733,7 @@ function TaskTableView({
                                         <button
                                           type="button"
                                           onClick={() => deleteTask(subtask)}
-                                          className="grid h-7 w-7 place-items-center rounded-lg text-ink/40 hover:bg-red-50 hover:text-red-600 transition"
+                                          className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-red-50 hover:text-red-600 transition"
                                           title="Delete subtask"
                                         >
                                           <X size={14} />
@@ -696,7 +835,7 @@ function TaskTableView({
                                 <button
                                   type="button"
                                   onClick={() => openIssueModal(task, targetProjectId || task.projectId, null, null, column.id)}
-                                  className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-[#e8f6ec] hover:text-brand-700 transition"
+                                  className="grid h-7 w-7 place-items-center rounded-lg text-ink/60 hover:bg-[#e8f6ec] hover:text-brand-700 transition"
                                   title="Create subtask"
                                 >
                                   <Plus size={14} />
@@ -705,7 +844,7 @@ function TaskTableView({
                                 <button
                                   type="button"
                                   onClick={() => openIssueModal(null, targetProjectId || task.projectId, null, task)}
-                                  className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-black/5 hover:text-ink transition"
+                                  className="grid h-7 w-7 place-items-center rounded-lg text-ink/60 hover:bg-black/5 hover:text-ink transition"
                                   title="Edit task"
                                 >
                                   <Edit3 size={13} />
@@ -714,7 +853,7 @@ function TaskTableView({
                                   <button
                                     type="button"
                                     onClick={() => deleteTask(task)}
-                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink/40 hover:bg-red-50 hover:text-red-600 transition"
+                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink/50 hover:bg-red-50 hover:text-red-600 transition"
                                     title="Delete task"
                                   >
                                     <X size={14} />
@@ -1053,11 +1192,23 @@ function TaskGraphView({ tasks, columns }) {
 
 /** 4-Column Zero-Scroll Task Board with View Mode (Kanban Board vs Tabular View) */
 export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId, isPersonal = false }) {
-  const { updateTask, deleteTask, openIssueModal, openTaskDetail, currentUser } = useApp();
+  const { updateTask, deleteTask, openIssueModal, openTaskDetail, currentUser, users } = useApp();
   const [viewMode, setViewMode] = useState("board"); // "board" | "table" | "chart"
   const [over, setOver] = useState(null);
-  const [filterMode, setFilterMode] = useState("all"); // 'all' | 'mine' | 'blocked' | 'high'
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const filtersLoaded = useRef(false);
+  const setFilter = (patch) => setFilters((current) => ({ ...current, ...patch }));
+  const clearFilters = () => setFilters(EMPTY_FILTERS);
+
+  // Filters live in the URL so a filtered view survives refresh and can be shared as a link.
+  useEffect(() => {
+    setFilters(readFiltersFromUrl());
+    filtersLoaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (filtersLoaded.current) writeFiltersToUrl(filters);
+  }, [filters]);
   const [searchQuery, setSearchQuery] = useState("");
   const [doneCollapsed, setDoneCollapsed] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState({});
@@ -1114,30 +1265,181 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
     return Array.from(set).sort();
   }, [tasks]);
 
-  // Quick Filters logic with Category Filter
-  const filteredTasks = useMemo(() => {
-    let list = tasks;
-    if (categoryFilter !== "all") {
-      list = list.filter((t) => t.category === categoryFilter);
-    }
-    switch (filterMode) {
-      case "mine":
-        return list.filter((t) => t.assigneeId === currentUser?.id);
-      case "blocked":
-        return list.filter((t) => t.status === "blocked" || Boolean(t.blockerReason));
-      case "high":
-        return list.filter((t) => t.priority === "high");
-      default:
-        return list;
-    }
-  }, [tasks, filterMode, categoryFilter, currentUser?.id]);
+  // Assignee, due date, priority, category and blocked filters all combine (AND).
+  const marks = useMemo(() => dateMarks(), []);
+  const activeFilterCount = countActiveFilters(filters);
+  const filteredTasks = useMemo(
+    () => (activeFilterCount ? tasks.filter((t) => matchesFilters(t, filters, marks)) : tasks),
+    [tasks, filters, marks, activeFilterCount],
+  );
 
   const filteredIds = useMemo(() => new Set(filteredTasks.map((t) => t.id)), [filteredTasks]);
 
-  const blockedCount = tasks.filter((t) => t.status === "blocked" || Boolean(t.blockerReason)).length;
+  const blockedCount = tasks.filter(isBlockedTask).length;
   const myCount = tasks.filter((t) => t.assigneeId === currentUser?.id).length;
   const highCount = tasks.filter((t) => t.priority === "high").length;
+  const overdueCount = tasks.filter((t) => matchesDue(t, "overdue", marks)).length;
   const isPersonalBoard = title?.toLowerCase().includes("personal") || myCount === tasks.length;
+
+  const assigneeOptions = useMemo(() => {
+    const counts = new Map();
+    tasks.forEach((t) => {
+      const key = t.assigneeId == null ? "none" : t.assigneeId;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    const others = [...counts.keys()]
+      .filter((k) => k !== "none" && k !== currentUser?.id)
+      .map((id) => ({ value: id, label: users?.find((u) => u.id === id)?.name || `User #${id}`, count: counts.get(id) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return [
+      ...(currentUser ? [{ value: currentUser.id, label: "Me", count: counts.get(currentUser.id) || 0 }] : []),
+      { value: "none", label: "Unassigned", count: counts.get("none") || 0 },
+      ...others,
+    ];
+  }, [tasks, users, currentUser]);
+
+  const dueOptions = DUE_OPTIONS.map((o) => ({ ...o, count: tasks.filter((t) => matchesDue(t, o.value, marks)).length }));
+  const priorityOptions = PRIORITY_OPTIONS.map((o) => ({ ...o, count: tasks.filter((t) => t.priority === o.value).length }));
+
+  // Quick chips are shortcuts that set the same filters as the dropdowns.
+  const onlyMine = filters.assignee.length === 1 && filters.assignee[0] === currentUser?.id;
+  const onlyHigh = filters.priority.length === 1 && filters.priority[0] === "high";
+
+  const activeTags = [
+    filters.assignee.length && {
+      key: "assignee",
+      label: `Assignee: ${filters.assignee.map((v) => assigneeOptions.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+      clear: () => setFilter({ assignee: [] }),
+    },
+    filters.due && {
+      key: "due",
+      label: `Due: ${filters.due === "custom" ? customRangeLabel(filters.dueFrom, filters.dueTo) : DUE_OPTIONS.find((o) => o.value === filters.due)?.label}`,
+      clear: () => setFilter({ due: "", dueFrom: "", dueTo: "" }),
+    },
+    filters.priority.length && {
+      key: "priority",
+      label: `Priority: ${filters.priority.map((v) => PRIORITY_OPTIONS.find((o) => o.value === v)?.label ?? v).join(", ")}`,
+      clear: () => setFilter({ priority: [] }),
+    },
+    filters.category && { key: "category", label: `Category: ${filters.category}`, clear: () => setFilter({ category: "" }) },
+    filters.blocked && { key: "blocked", label: "Blocked only", clear: () => setFilter({ blocked: false }) },
+  ].filter(Boolean);
+
+  const chipClass = (on, onColor = "bg-ink text-white shadow-xs") =>
+    `inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
+      on ? onColor : "bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]"
+    }`;
+
+  const quickChips = (
+    <>
+      <button onClick={clearFilters} className={chipClass(activeFilterCount === 0)}>
+        All ({tasks.length})
+      </button>
+      {!isPersonalBoard && (
+        <button
+          onClick={() => setFilter({ assignee: onlyMine ? [] : [currentUser?.id] })}
+          className={chipClass(onlyMine)}
+        >
+          <User size={13} /> My tasks ({myCount})
+        </button>
+      )}
+      <button
+        onClick={() => setFilter({ due: filters.due === "overdue" ? "" : "overdue", dueFrom: "", dueTo: "" })}
+        className={chipClass(
+          filters.due === "overdue",
+          "bg-rose-600 text-white shadow-xs",
+        )}
+      >
+        <CalendarClock size={13} /> Overdue ({overdueCount})
+      </button>
+      <button
+        onClick={() => setFilter({ blocked: !filters.blocked })}
+        className={
+          !filters.blocked && blockedCount > 0
+            ? "inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-bold transition bg-rose-100 text-rose-700 hover:bg-rose-200"
+            : chipClass(filters.blocked, "bg-rose-600 text-white shadow-xs")
+        }
+      >
+        <AlertCircle size={13} /> Blocked ({blockedCount})
+      </button>
+      <button
+        onClick={() => setFilter({ priority: onlyHigh ? [] : ["high"] })}
+        className={chipClass(onlyHigh, "bg-amber-600 text-white shadow-xs")}
+      >
+        <Flame size={13} /> High priority ({highCount})
+      </button>
+    </>
+  );
+
+  const filterDropdowns = (dropdownClass = "") => (
+    <>
+      {!isPersonalBoard && (
+        <FilterDropdown
+          label="Assignee"
+          icon={User}
+          multi
+          options={assigneeOptions}
+          value={filters.assignee}
+          onChange={(assignee) => setFilter({ assignee })}
+          className={dropdownClass}
+        />
+      )}
+      <DueFilterDropdown
+        options={dueOptions}
+        value={filters}
+        onChange={(due) => setFilter(due)}
+        className={dropdownClass}
+      />
+      <FilterDropdown
+        label="Priority"
+        icon={Flame}
+        multi
+        options={priorityOptions}
+        value={filters.priority}
+        onChange={(priority) => setFilter({ priority })}
+        className={dropdownClass}
+      />
+      {categories.length > 0 && (
+        <FilterDropdown
+          label="Category"
+          icon={Tag}
+          align="right"
+          options={categories.map((cat) => ({ value: cat, label: cat, count: tasks.filter((t) => t.category === cat).length }))}
+          value={filters.category}
+          onChange={(category) => setFilter({ category })}
+          className={dropdownClass}
+        />
+      )}
+    </>
+  );
+
+  const activeTagsRow =
+    activeTags.length > 0 ? (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {activeTags.map((tag) => (
+          <span
+            key={tag.key}
+            className="inline-flex max-w-full items-center gap-1 rounded-full border border-brand-200 bg-brand-50 py-0.5 pl-2.5 pr-1 text-[12px] font-semibold text-brand-900"
+          >
+            <span className="truncate">{tag.label}</span>
+            <button
+              type="button"
+              onClick={tag.clear}
+              className="grid h-4 w-4 shrink-0 place-items-center rounded-full text-brand-700 hover:bg-brand-100"
+              title="Remove filter"
+            >
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <button type="button" onClick={clearFilters} className="ml-1 text-[12px] font-semibold text-muted underline hover:text-ink">
+          Clear all
+        </button>
+        <span className="text-[12px] font-medium text-muted">
+          · {filteredTasks.length} of {tasks.length} tasks
+        </span>
+      </div>
+    ) : null;
 
   function drop(event, status) {
     event.preventDefault();
@@ -1164,7 +1466,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
         const baseStageSubtasks = allSubtasks.filter(
           (sub) =>
             getEffectiveColumnId(sub.status) === columnId &&
-            (filteredIds.has(sub.id) || (filteredIds.has(task.id) && filterMode === "all")),
+            (filteredIds.has(sub.id) || (filteredIds.has(task.id) && activeFilterCount === 0)),
         );
 
         const matchingSubtasks = baseStageSubtasks.filter((sub) => matchesSearch(sub));
@@ -1254,6 +1556,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
             </button>
           </div>
 
+          <AiTaskAgent projectId={Number.isInteger(projectId) ? projectId : null} />
           <button
             className="btn-primary h-8 px-2.5 text-[12px] sm:h-9 sm:px-3.5 sm:text-[13.5px] shrink-0 whitespace-nowrap"
             onClick={() => openIssueModal(null, targetProjectId, null, null, viewMode === "board" ? mobileColumn : undefined)}
@@ -1282,7 +1585,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-1.5 grid h-5 w-5 place-items-center rounded-md text-ink/40 hover:text-ink"
+                className="absolute right-1.5 grid h-5 w-5 place-items-center rounded-md text-ink/50 hover:text-ink"
                 title="Clear search"
               >
                 <X size={12} />
@@ -1290,18 +1593,25 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
             )}
           </div>
 
-          <select
-            value={filterMode}
-            onChange={(e) => setFilterMode(e.target.value)}
-            aria-label="Filter tasks"
-            className="h-8 shrink-0 rounded-lg border border-line bg-white px-2.5 text-[12px] font-semibold text-ink shadow-2xs focus:border-brand-500 focus:outline-hidden"
+          <button
+            type="button"
+            onClick={() => setShowMobileFilters((v) => !v)}
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold shadow-2xs transition ${
+              activeFilterCount || showMobileFilters ? "border-brand-500/60 bg-brand-50 text-brand-900" : "border-line bg-white text-ink"
+            }`}
           >
-            <option value="all">All ({tasks.length})</option>
-            {!isPersonalBoard && <option value="mine">My tasks ({myCount})</option>}
-            <option value="blocked">Blocked ({blockedCount})</option>
-            <option value="high">High priority ({highCount})</option>
-          </select>
+            <SlidersHorizontal size={13} />
+            Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
+          </button>
         </div>
+
+        {showMobileFilters && (
+          <div className="space-y-2 rounded-xl border border-line bg-[#f8faf9] p-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">{quickChips}</div>
+            <div className="grid grid-cols-2 gap-2">{filterDropdowns("w-full")}</div>
+          </div>
+        )}
+        {activeTagsRow}
 
         {/* Mobile Row 2: Stage Dropdown + View Mode Dropdown */}
         <div className="grid grid-cols-2 gap-2">
@@ -1325,20 +1635,6 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
                 ))}
               </select>
             </div>
-          ) : categories.length > 0 ? (
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              aria-label="Filter by category"
-              className="h-8 w-full rounded-lg border border-line bg-[#f4f8f5] px-2.5 text-[12px] font-semibold text-ink shadow-2xs focus:outline-hidden truncate"
-            >
-              <option value="all">All Categories ({tasks.length})</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat} ({tasks.filter((t) => t.category === cat).length})
-                </option>
-              ))}
-            </select>
           ) : (
             <div />
           )}
@@ -1356,111 +1652,37 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
         </div>
       </div>
 
-      {/* DESKTOP FILTER CHIPS & SEARCH (md+) */}
-      <div className="mt-3.5 hidden md:flex flex-wrap items-center justify-between gap-2.5 border-b border-line/60 pb-3">
-        {/* Quick Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            onClick={() => setFilterMode("all")}
-            className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
-              filterMode === "all"
-                ? "bg-ink text-white shadow-xs"
-                : "bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]"
-            }`}
-          >
-            All ({tasks.length})
-          </button>
-          {!isPersonalBoard && (
-            <button
-              onClick={() => setFilterMode("mine")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
-                filterMode === "mine"
-                  ? "bg-ink text-white shadow-xs"
-                  : "bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]"
-              }`}
-            >
-              <User size={13} /> My tasks ({myCount})
-            </button>
-          )}
-          <button
-            onClick={() => setFilterMode("blocked")}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
-              filterMode === "blocked"
-                ? "bg-rose-600 text-white shadow-xs"
-                : blockedCount > 0
-                ? "bg-rose-100 text-rose-700 font-bold hover:bg-rose-200"
-                : "bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]"
-            }`}
-          >
-            <AlertCircle size={13} /> Blocked ({blockedCount})
-          </button>
-          <button
-            onClick={() => setFilterMode("high")}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
-              filterMode === "high"
-                ? "bg-amber-600 text-white shadow-xs"
-                : "bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]"
-            }`}
-          >
-            <Flame size={13} /> High priority ({highCount})
-          </button>
-        </div>
+      {/* DESKTOP FILTERS (md+): quick chips + filter dropdowns + search, then active filter tags */}
+      <div className="mt-3.5 hidden md:block space-y-2.5 border-b border-line/60 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">{quickChips}</div>
 
-        {/* Search Bar + Category Dropdown Filter */}
-        <div className="flex flex-wrap items-center gap-2 ml-auto sm:ml-0">
-          {/* Kanban Search Input */}
-          <div className="relative flex items-center">
-            <Search size={14} className="pointer-events-none absolute left-2.5 text-ink/45" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tasks & subtasks..."
-              className="h-[30px] w-[190px] sm:w-[230px] rounded-lg border border-line bg-white pl-8 pr-7 text-[12.5px] font-medium text-ink shadow-2xs transition placeholder:text-ink/40 hover:border-slate-300 focus:border-brand-500 focus:outline-hidden"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-1.5 grid h-5 w-5 place-items-center rounded-md text-ink/40 hover:bg-black/5 hover:text-ink"
-                title="Clear search"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {filterDropdowns()}
 
-          {categories.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-[12px] font-medium text-muted">Category:</span>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-[30px] rounded-lg border border-line bg-white px-2.5 py-1 text-[12.5px] font-semibold text-ink shadow-2xs hover:border-slate-300 focus:outline-hidden max-w-[220px] truncate"
-              >
-                <option value="all">All Categories ({tasks.length})</option>
-                {categories.map((cat) => {
-                  const count = tasks.filter((t) => t.category === cat).length;
-                  return (
-                    <option key={cat} value={cat}>
-                      {cat} ({count})
-                    </option>
-                  );
-                })}
-              </select>
-              {categoryFilter !== "all" && (
+            <div className="relative flex items-center">
+              <Search size={14} className="pointer-events-none absolute left-2.5 text-ink/45" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tasks & subtasks..."
+                className="h-[30px] w-[190px] lg:w-[230px] rounded-lg border border-line bg-white pl-8 pr-7 text-[12.5px] font-medium text-ink shadow-2xs transition placeholder:text-ink/50 hover:border-slate-300 focus:border-brand-500 focus:outline-hidden"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setCategoryFilter("all")}
-                  className="text-[11.5px] font-semibold text-muted hover:text-ink underline ml-1"
-                  title="Reset category filter"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-1.5 grid h-5 w-5 place-items-center rounded-md text-ink/50 hover:bg-black/5 hover:text-ink"
+                  title="Clear search"
                 >
-                  Clear
+                  <X size={12} />
                 </button>
               )}
             </div>
-          )}
+          </div>
         </div>
+        {activeTagsRow}
       </div>
 
       {/* VIEW MODES */}
@@ -1481,13 +1703,16 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
       ) : (
         /* VIEW MODE 2: KANBAN BOARD COLUMNS */
         <>
-          <div className="mt-2.5 md:mt-3.5 flex items-start gap-3.5">
-            {columns.map((column) => {
+          {/* Columns spread edge to edge: leftover width goes into the gaps (min 14px), never a blank strip on the right. */}
+          <div className="mt-2.5 md:mt-3.5 flex items-start justify-between gap-3.5">
+            {(() => {
+              const entriesByColumn = Object.fromEntries(columns.map((c) => [c.id, getColumnEntries(c.id)]));
+              return columns.map((column) => {
               const isDone = column.id === "done";
               const isCollapsed = isDone && doneCollapsed;
               const isMobileHidden = mobileColumn !== column.id;
 
-              const entries = getColumnEntries(column.id);
+              const entries = entriesByColumn[column.id];
 
               // Collapsed Done Column (Slim 44px vertical strip on desktop)
               if (isCollapsed) {
@@ -1525,7 +1750,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
                   onDrop={(event) => drop(event, column.id)}
                   className={`${
                     isMobileHidden ? "hidden md:flex" : "flex"
-                  } flex-col flex-1 min-w-0 md:min-h-[420px] rounded-2xl border p-2 sm:p-2.5 transition ${
+                  } flex-col flex-1 min-w-0 md:max-w-[380px] 2xl:max-w-[400px] min-[2200px]:max-w-[480px] md:min-h-[420px] rounded-2xl border p-2 sm:p-2.5 transition-[background-color,border-color,box-shadow] ${
                     over === column.id
                       ? "border-brand-400 bg-[#e8f6ec] shadow-inner"
                       : `${column.border} ${column.bg}`
@@ -1547,7 +1772,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
                     <button
                       onClick={() => openIssueModal(null, targetProjectId, null, null, column.id)}
                       title={`Add task to ${column.label}`}
-                      className="grid h-5 w-5 place-items-center rounded-md text-ink/40 hover:text-ink hover:bg-black/5 transition"
+                      className="grid h-5 w-5 place-items-center rounded-md text-ink/50 hover:text-ink hover:bg-black/5 transition"
                     >
                       <Plus size={14} />
                     </button>
@@ -1557,7 +1782,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
                       <button
                         onClick={() => setDoneCollapsed(true)}
                         title="Collapse Done column to give other columns more width"
-                        className="grid h-5 w-5 place-items-center rounded-md text-ink/40 hover:text-ink hover:bg-black/5 transition"
+                        className="grid h-5 w-5 place-items-center rounded-md text-ink/50 hover:text-ink hover:bg-black/5 transition"
                       >
                         <ChevronRight size={14} />
                       </button>
@@ -1566,7 +1791,7 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
                 </div>
 
                 {/* Cards Container */}
-                <div className="space-y-2.5 max-h-[580px] overflow-y-auto custom-scrollbar px-0.5 py-0.5 pr-1 flex-1">
+                <div className="space-y-3 max-h-[640px] 2xl:max-h-[760px] overflow-y-auto custom-scrollbar px-0.5 py-0.5 pr-1 flex-1">
                   {entries.map((entry) => {
                     if (entry.type === "parent") {
                       const groupKey = `${entry.task.id}:${column.id}`;
@@ -1627,7 +1852,8 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
                 </div>
               </section>
             );
-          })}
+              });
+            })()}
           </div>
         </>
       )}

@@ -49,7 +49,7 @@ export default function FocusPanel({ title, date, bare = false }) {
             </button>
             <span
               className={`flex-1 text-[13.5px] leading-snug break-words ${
-                item.done ? "text-ink/40 line-through" : "text-ink/90 font-medium"
+                item.done ? "text-ink/50 line-through" : "text-ink/90 font-medium"
               }`}
             >
               {item.title}

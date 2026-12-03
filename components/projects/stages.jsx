@@ -80,7 +80,7 @@ export function StageStepper({ stage, onChange }) {
                 <span className={`block whitespace-nowrap text-[12px] tracking-tight sm:text-[14.5px] sm:tracking-normal ${active ? "font-bold text-ink" : done ? "font-semibold text-ink/80" : "font-medium text-ink/55"}`}>
                   {item.label}
                 </span>
-                <span className="mt-0.5 block whitespace-nowrap text-[10.5px] text-muted sm:text-[12px]">
+                <span className="mt-0.5 block whitespace-nowrap text-[10.5px] font-medium text-muted sm:text-[12px]">
                   {done ? "Done" : active ? "Current stage" : "Upcoming"}
                 </span>
               </span>

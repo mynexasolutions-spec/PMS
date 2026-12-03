@@ -56,7 +56,7 @@ function Chip({ active, onClick, Icon, label, tone }) {
       onClick={onClick}
       aria-pressed={active}
       className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[12px] font-semibold transition sm:h-9 sm:gap-2 sm:px-3.5 sm:text-[13px] ${
-        active ? tone : "border border-line bg-white text-ink/50 hover:text-ink/75"
+        active ? tone : "border border-line bg-white text-ink/60 hover:text-ink/75"
       }`}
     >
       <Icon size={14} className="shrink-0 sm:h-4 sm:w-4" /> {label}
@@ -523,7 +523,7 @@ export default function CalendarView() {
                         {upcomingDate.format(parseLocalDate(event.date))} • {formatClock(event.time)}
                       </p>
                     </div>
-                    <ChevronRight size={18} className="shrink-0 text-ink/50" />
+                    <ChevronRight size={18} className="shrink-0 text-ink/60" />
                   </Link>
                 </li>
               ))}

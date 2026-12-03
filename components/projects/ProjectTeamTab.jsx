@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Crown, Ellipsis, Mail, Plus, Shield, ShieldAlert, Trash2, UserCheck, UserPlus, Users, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Clock, Crown, Ellipsis, LogOut, Mail, Plus, Shield, ShieldAlert, Trash2, UserCheck, UserPlus, Users, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
 import Modal from "@/components/ui/Modal";
@@ -35,11 +36,11 @@ function InviteMemberModal({ project, existingUserIds, onClose, onAdded }) {
 
     setBusy(false);
     if (!ok) {
-      notify(data?.error ?? "Could not send invitation.");
+      notify(data?.error ?? (mode === "collaborators" ? "Could not add member." : "Could not send invitation."));
       return;
     }
 
-    notify("Invitation sent. Status is waiting for approval.");
+    notify(data?.added === "direct" ? "Added to the project." : "Invitation sent. Status is waiting for approval.");
     onAdded(data.members);
     onClose();
   }
@@ -50,7 +51,7 @@ function InviteMemberModal({ project, existingUserIds, onClose, onAdded }) {
       icon={<UserPlus size={22} className="text-brand-700 sm:h-[26px] sm:w-[26px]" />}
       eyebrow={project.name}
       title="Invite team member"
-      subtitle="Invite members to collaborate on this project."
+      subtitle={mode === "collaborators" ? "Your collaborators join the project straight away." : "They get an invitation and join once they accept."}
       onClose={onClose}
     >
       {/* 2-Option Selector Tabs */}
@@ -129,10 +130,10 @@ function InviteMemberModal({ project, existingUserIds, onClose, onAdded }) {
                 placeholder="colleague@company.com"
                 className="w-full pl-10 pr-3"
               />
-              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/40 pointer-events-none" />
+              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/50 pointer-events-none" />
             </div>
             <span className="text-[12px] text-muted mt-1">
-              They don't need to be in your Collaborators list.
+              They don't need to be in your Collaborators list. If they already are, they're added straight away; otherwise they get an invitation to accept.
             </span>
           </label>
         )}
@@ -157,7 +158,7 @@ function InviteMemberModal({ project, existingUserIds, onClose, onAdded }) {
               (mode === "email" && !email.trim())
             }
           >
-            {busy ? "Sending invite..." : "Send invitation"}
+            {mode === "collaborators" ? (busy ? "Adding..." : "Add to project") : busy ? "Sending invite..." : "Send invitation"}
           </button>
         </div>
       </form>
@@ -166,7 +167,8 @@ function InviteMemberModal({ project, existingUserIds, onClose, onAdded }) {
 }
 
 function MemberItemMenu({ project, member, isOnlyAdmin, onUpdated, onRemoved }) {
-  const { notify } = useApp();
+  const { notify, currentUser } = useApp();
+  const isSelf = member.userId === currentUser?.id;
   const [open, setOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -252,22 +254,74 @@ function MemberItemMenu({ project, member, isOnlyAdmin, onUpdated, onRemoved }) 
                   </>
                 )}
               </button>
-              <hr />
+              {!isSelf && <hr />}
             </>
           )}
-          <button className="danger" onClick={removeMember}>
-            <Trash2 size={15} /> {isPending ? "Cancel invitation" : "Remove from project"}
-          </button>
+          {!isSelf && (
+            <button className="danger" onClick={removeMember}>
+              <Trash2 size={15} /> {isPending ? "Cancel invitation" : "Remove from project"}
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
+function HandoverAdminModal({ project, candidates, busy, onClose, onConfirm }) {
+  const [newAdminId, setNewAdminId] = useState("");
+
+  return (
+    <Modal
+      compact
+      icon={<Crown size={22} className="text-amber-600 sm:h-[26px] sm:w-[26px]" />}
+      eyebrow={project.name}
+      title="Choose a new Project Admin"
+      subtitle="You are the only Project Admin. Pick someone to take over before you leave."
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (newAdminId) onConfirm(Number(newAdminId));
+        }}
+        className="grid gap-4"
+      >
+        <label className="field">
+          New Project Admin
+          <select value={newAdminId} onChange={(e) => setNewAdminId(e.target.value)} required autoFocus className="mt-1">
+            <option value="">-- Choose a member --</option>
+            {candidates.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name} ({m.email})
+              </option>
+            ))}
+          </select>
+          <span className="text-[12px] text-muted mt-1">
+            They become Project Admin{project.createdBy ? " and the project's owner" : ""}, and you leave the project.
+          </span>
+        </label>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button className="btn-primary" disabled={busy || !newAdminId}>
+            {busy ? "Leaving..." : "Make admin & leave"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function ProjectTeamTab({ project, canManage }) {
-  const { currentUser, setProjects } = useApp();
+  const { currentUser, setProjects, notify, confirmDialog } = useApp();
+  const router = useRouter();
   const [members, setMembers] = useState(project.members || []);
   const [showInvite, setShowInvite] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [showHandover, setShowHandover] = useState(false);
 
   const syncMembers = (newList) => {
     setMembers(newList);
@@ -275,6 +329,44 @@ export default function ProjectTeamTab({ project, canManage }) {
       prev.map((p) => (p.id === project.id ? { ...p, members: newList } : p)),
     );
   };
+
+  const myMember = members.find((m) => m.userId === currentUser?.id);
+  const iAmAdmin = myMember?.role === "admin" || project.createdBy === currentUser?.id;
+  const otherActiveMembers = members.filter((m) => m.userId !== currentUser?.id && m.status !== "pending");
+  const otherAdmins = otherActiveMembers.filter((m) => m.role === "admin");
+
+  async function doLeave(newAdminId = null) {
+    setLeaving(true);
+    const query = newAdminId ? `&newAdminId=${newAdminId}` : "";
+    const { ok, data } = await request(`/api/projects/${project.id}/members?userId=${currentUser.id}${query}`, "DELETE");
+    setLeaving(false);
+    if (!ok) {
+      notify(data?.error ?? "Could not leave the project.");
+      return;
+    }
+    setShowHandover(false);
+    notify(`You left "${project.name}".`);
+    setProjects((prev) => prev.filter((p) => p.id !== project.id));
+    router.push("/projects");
+  }
+
+  async function leaveProject() {
+    if (iAmAdmin && otherActiveMembers.length === 0) {
+      notify("You are the only member of this project. Add someone first, or delete the project instead.");
+      return;
+    }
+    if (iAmAdmin && otherAdmins.length === 0) {
+      setShowHandover(true);
+      return;
+    }
+    const ok = await confirmDialog({
+      title: "Leave project",
+      message: `Leave "${project.name}"? You will lose access until someone adds you again.`,
+      confirmText: "Leave project",
+      type: "danger",
+    });
+    if (ok) doLeave();
+  }
 
   const existingUserIds = new Set(members.map((m) => m.userId));
   const adminCount = members.filter((m) => m.role === "admin" && m.status !== "pending").length;
@@ -357,6 +449,18 @@ export default function ProjectTeamTab({ project, canManage }) {
                   )}
                 </div>
 
+                {/* Leave (anyone, on their own row) */}
+                {isMe && !isPending && (
+                  <button
+                    type="button"
+                    onClick={leaveProject}
+                    disabled={leaving}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-rose-600 hover:bg-rose-50 transition disabled:opacity-50"
+                  >
+                    <LogOut size={14} /> {leaving ? "Leaving..." : "Leave project"}
+                  </button>
+                )}
+
                 {/* Admin Actions */}
                 {canManage && (
                   <MemberItemMenu
@@ -378,6 +482,16 @@ export default function ProjectTeamTab({ project, canManage }) {
           </div>
         )}
       </div>
+
+      {showHandover && (
+        <HandoverAdminModal
+          project={project}
+          candidates={otherActiveMembers}
+          busy={leaving}
+          onClose={() => setShowHandover(false)}
+          onConfirm={doLeave}
+        />
+      )}
 
       {showInvite && (
         <InviteMemberModal
