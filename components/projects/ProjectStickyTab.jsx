@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { STICKY_CARD_SHAPE, STICKY_GRID, STICKY_TEXT } from "@/components/sticky/layout";
 import { Plus, Pin, Trash2, Search, Calendar, X, Check, Clock, Sparkles } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
@@ -527,7 +528,7 @@ export default function ProjectStickyTab({ project }) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
+        <div className={STICKY_GRID}>
           {filteredNotes.map((note, index) => {
             const colorSpec = STICKY_COLORS.find((c) => c.id === note.color) || STICKY_COLORS[0];
             const isMe = note.userId === currentUser?.id;
@@ -543,7 +544,7 @@ export default function ProjectStickyTab({ project }) {
               <div
                 key={note.id}
                 onClick={() => setReadingNote(note)}
-                className={`group relative h-[215px] flex flex-col justify-between p-4 pb-3 cursor-pointer transition-all duration-200 hover:rotate-0 hover:scale-[1.02] hover:z-10 ${tilt} ${
+                className={`group relative ${STICKY_CARD_SHAPE} flex flex-col justify-between p-4 pb-3 cursor-pointer transition-all duration-200 hover:rotate-0 hover:scale-[1.02] hover:z-10 ${tilt} ${
                   isResolved ? "opacity-85 hover:opacity-100" : ""
                 }`}
                 style={{
@@ -656,7 +657,7 @@ export default function ProjectStickyTab({ project }) {
                 {/* Content: Uniform Fixed-height line-clamp-4 with High Contrast Charcoal Ink */}
                 <div className="relative z-1 flex-1 flex flex-col justify-start overflow-hidden my-1">
                   <p
-                    className={`whitespace-pre-wrap break-words text-[14.5px] leading-[1.45] font-semibold line-clamp-4 select-text text-slate-900 tracking-[-0.01em] ${
+                    className={`whitespace-pre-wrap break-words ${STICKY_TEXT} leading-[1.45] font-semibold line-clamp-4 select-text text-slate-900 tracking-[-0.01em] ${
                       isResolved ? "line-through opacity-75 decoration-emerald-700/60" : ""
                     }`}
                   >

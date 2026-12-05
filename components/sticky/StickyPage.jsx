@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { STICKY_CARD_SHAPE, STICKY_GRID, STICKY_TEXT } from "./layout";
 import { StickyNote, Pin, PinOff, Trash2, Plus, Search, LayoutGrid, List, Ellipsis, Clock, Calendar, X, Check } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { useCloseOnOutsideClick } from "@/components/ui/useCloseOnOutsideClick";
@@ -109,7 +110,7 @@ function Note({ note, now, list, onPin, onToggleComplete, onDelete, onRead, inde
   return (
     <div
       onClick={() => onRead(note)}
-      className={`group relative min-w-0 ${list ? "min-h-[140px]" : "h-[205px] sm:h-[215px]"} flex flex-col justify-between p-4 pb-3 cursor-pointer transition-all duration-200 hover:rotate-0 hover:scale-[1.02] hover:z-10 ${tilt} ${isResolved ? "opacity-85 hover:opacity-100" : ""}`}
+      className={`group relative min-w-0 ${list ? "min-h-[140px]" : STICKY_CARD_SHAPE} flex flex-col justify-between p-4 pb-3 cursor-pointer transition-all duration-200 hover:rotate-0 hover:scale-[1.02] hover:z-10 ${tilt} ${isResolved ? "opacity-85 hover:opacity-100" : ""}`}
       style={{
         filter: "drop-shadow(0 4px 6px rgba(25, 40, 30, 0.12)) drop-shadow(0 1px 2px rgba(25, 40, 30, 0.08))",
       }}
@@ -218,7 +219,7 @@ function Note({ note, now, list, onPin, onToggleComplete, onDelete, onRead, inde
       {/* Content: Uniform Fixed-height line-clamp-4 with High Contrast Charcoal Ink */}
       <div className="relative z-1 flex-1 flex flex-col justify-start overflow-hidden my-1">
         <p
-          className={`whitespace-pre-wrap break-words text-[14.5px] leading-[1.45] font-semibold line-clamp-4 select-text text-slate-900 tracking-[-0.01em] ${
+          className={`whitespace-pre-wrap break-words ${STICKY_TEXT} ${list ? "max-w-[65ch]" : ""} leading-[1.45] font-semibold line-clamp-4 select-text text-slate-900 tracking-[-0.01em] ${
             isResolved ? "line-through opacity-75 decoration-emerald-700/60" : ""
           }`}
         >
@@ -562,7 +563,7 @@ export default function StickyPage() {
           </div>
         </div>
 
-        <div className={`grid gap-4 sm:gap-5 ${view === "grid" ? "grid-cols-[minmax(0,1fr)] sm:grid-cols-2 xl:grid-cols-4 items-start" : "grid-cols-[minmax(0,1fr)]"}`}>
+        <div className={view === "grid" ? STICKY_GRID : "grid gap-4 sm:gap-5 grid-cols-[minmax(0,1fr)]"}>
           {visible.map((note, index) => (
             <Note
               key={note.id}

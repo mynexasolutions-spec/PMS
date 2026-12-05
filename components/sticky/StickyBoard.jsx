@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { STICKY_CARD_SHAPE, STICKY_GRID, STICKY_TEXT } from "./layout";
 import { useRouter } from "next/navigation";
 import { StickyNote, Plus, Pin, Trash2, ArrowRight, Check, Clock } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
@@ -57,7 +58,7 @@ function Note({ note, compact, onPin, onToggleComplete, onDelete, onRead, index 
   return (
     <div
       onClick={() => onRead(note)}
-      className={`group relative ${compact ? "h-[185px] w-[260px] shrink-0 snap-start sm:h-[195px] sm:max-w-[340px] sm:w-full sm:mx-auto" : "h-[215px]"} flex flex-col justify-between p-3.5 pb-2.5 cursor-pointer transition-all duration-200 hover:rotate-0 hover:scale-[1.015] hover:z-10 ${tilt} ${
+      className={`group relative ${compact ? "h-[185px] w-[260px] shrink-0 snap-start sm:h-[195px] sm:w-full" : STICKY_CARD_SHAPE} flex flex-col justify-between p-3.5 pb-2.5 cursor-pointer transition-all duration-200 hover:rotate-0 hover:scale-[1.015] hover:z-10 ${tilt} ${
         isResolved ? "opacity-85 hover:opacity-100" : ""
       }`}
       style={{
@@ -168,7 +169,7 @@ function Note({ note, compact, onPin, onToggleComplete, onDelete, onRead, index 
       {/* Content: Uniform Fixed-height line-clamp-3 with High Contrast Charcoal Ink */}
       <div className="relative z-1 flex-1 flex flex-col justify-start overflow-hidden my-0.5">
         <p
-          className={`whitespace-pre-wrap break-words text-[13.5px] leading-[1.4] font-semibold line-clamp-3 select-text text-slate-900 tracking-[-0.01em] ${
+          className={`whitespace-pre-wrap break-words ${compact ? "text-[13.5px]" : STICKY_TEXT} leading-[1.4] font-semibold line-clamp-3 select-text text-slate-900 tracking-[-0.01em] ${
             isResolved ? "line-through opacity-75 decoration-emerald-700/60" : ""
           }`}
         >
@@ -231,8 +232,8 @@ export default function StickyBoard({ compact = false, className = "", bare = fa
       <div
         className={
           compact
-            ? "mt-3 flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 pt-0.5 px-1 no-scrollbar sm:grid sm:max-h-[460px] sm:grid-cols-2 md:grid-cols-1 sm:overflow-y-auto custom-scrollbar sm:p-1 sm:gap-3.5"
-            : "mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5"
+            ? "mt-3 flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 pt-0.5 px-1 no-scrollbar sm:grid sm:max-h-[460px] sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:overflow-y-auto custom-scrollbar sm:p-1 sm:gap-3.5"
+            : `mt-4 ${STICKY_GRID}`
         }
       >
         {notes.map((note, index) => (
