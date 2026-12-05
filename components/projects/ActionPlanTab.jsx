@@ -649,6 +649,13 @@ function formatMonthName(monthStr) {
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
+// "YYYY-MM-DD" of the last day of the month before (year, month). Built from local date parts: toISOString()
+// would convert to UTC and, in IST, land on the day before.
+function lastDayOfPreviousMonth(year, month) {
+  const d = new Date(year, month - 1, 0);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function ActionPlanTab({ project, canManage }) {
   const { confirmDialog, alertDialog } = useApp();
   const [plans, setPlans] = useState([]);
@@ -720,7 +727,7 @@ export default function ActionPlanTab({ project, canManage }) {
       exec = `${monthToUse}-01`;
       const lastDayThisMonth = new Date(year, month, 0).getDate();
       completion = `${monthToUse}-${String(lastDayThisMonth).padStart(2, "0")}`;
-      prep = new Date(year, month - 1, 0).toISOString().split("T")[0];
+      prep = lastDayOfPreviousMonth(year, month);
     }
 
     let defaultTitle = `${project.name} - Software & Coding Roadmap`;
@@ -764,7 +771,7 @@ export default function ActionPlanTab({ project, canManage }) {
       exec = `${newMonth}-01`;
       const lastDayThisMonth = new Date(year, month, 0).getDate();
       completion = `${newMonth}-${String(lastDayThisMonth).padStart(2, "0")}`;
-      prep = new Date(year, month - 1, 0).toISOString().split("T")[0];
+      prep = lastDayOfPreviousMonth(year, month);
     }
 
     setPlanFormData((prev) => ({

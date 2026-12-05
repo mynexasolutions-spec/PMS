@@ -58,6 +58,7 @@ export default function Overview() {
         isPersonal={true}
         eyebrow="Personal Workspace"
         title="Personal Kanban Board"
+        mobileTitle="My Board"
         subtitle={`${personalTasks.length} personal task${personalTasks.length === 1 ? "" : "s"}`}
       />
     </div>

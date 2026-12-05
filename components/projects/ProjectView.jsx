@@ -558,6 +558,7 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
             projectId={project.id}
             eyebrow="Project Kanban"
             title={`${project.name} Board`}
+            mobileTitle="Board"
             subtitle={`${own.length} project tasks across stages`}
           />
         )}

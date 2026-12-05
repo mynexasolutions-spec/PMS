@@ -196,7 +196,7 @@ function IssueCard({
   isSubtask = false,
   subtaskNumber = null,
 }) {
-  const { updateTask, deleteTask, openIssueModal, openTaskDetail, currentUser } = useApp();
+  const { updateTask, deleteTask, openIssueModal, openTaskDetail, currentUser, projects } = useApp();
 
   const isBlocked = task.status === "blocked" || Boolean(task.blockerReason && task.status !== "done");
   const effectiveStatus = getEffectiveColumnId(task.status);
@@ -302,7 +302,7 @@ function IssueCard({
             canMoveRight={canMoveRight}
             leftLabel={columns.find((c) => c.id === STATUS_ORDER[statusIndex - 1])?.label}
             rightLabel={columns.find((c) => c.id === STATUS_ORDER[statusIndex + 1])?.label}
-            canDelete={can.deleteTask(currentUser, task)}
+            canDelete={can.deleteTaskIn(currentUser, task, projects)}
             onMoveLeft={moveLeft}
             onMoveRight={moveRight}
             onDelete={() => deleteTask(task)}
@@ -424,6 +424,7 @@ function TaskTableView({
   targetProjectId,
 }) {
   const [collapsedStages, setCollapsedStages] = useState({});
+  const { projects } = useApp();
 
   const toggleStage = (stageId) => {
     setCollapsedStages((prev) => ({ ...prev, [stageId]: !prev[stageId] }));
@@ -615,7 +616,7 @@ function TaskTableView({
                                   >
                                     <Edit3 size={13} />
                                   </button>
-                                  {can.deleteTask(currentUser, parentTask) && (
+                                  {can.deleteTaskIn(currentUser, parentTask, projects) && (
                                     <button
                                       type="button"
                                       onClick={() => deleteTask(parentTask)}
@@ -729,7 +730,7 @@ function TaskTableView({
                                       >
                                         <Edit3 size={13} />
                                       </button>
-                                      {can.deleteTask(currentUser, subtask) && (
+                                      {can.deleteTaskIn(currentUser, subtask, projects) && (
                                         <button
                                           type="button"
                                           onClick={() => deleteTask(subtask)}
@@ -849,7 +850,7 @@ function TaskTableView({
                                 >
                                   <Edit3 size={13} />
                                 </button>
-                                {can.deleteTask(currentUser, task) && (
+                                {can.deleteTaskIn(currentUser, task, projects) && (
                                   <button
                                     type="button"
                                     onClick={() => deleteTask(task)}
@@ -1191,7 +1192,7 @@ function TaskGraphView({ tasks, columns }) {
 }
 
 /** 4-Column Zero-Scroll Task Board with View Mode (Kanban Board vs Tabular View) */
-export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId, isPersonal = false }) {
+export default function IssueBoard({ tasks, eyebrow, title, mobileTitle, subtitle, projectId, isPersonal = false }) {
   const { updateTask, deleteTask, openIssueModal, openTaskDetail, currentUser, users } = useApp();
   const [viewMode, setViewMode] = useState("board"); // "board" | "table" | "chart"
   const [over, setOver] = useState(null);
@@ -1463,10 +1464,12 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
         const allSubtasks = allSubtasksByParentId.get(task.id);
         const parentMatches = matchesSearch(task);
 
+        // A subtask shows if it matches the filters itself, or if its parent does (e.g. the parent is
+        // assigned to the filtered person but its subtasks are not), so a matching parent never vanishes.
         const baseStageSubtasks = allSubtasks.filter(
           (sub) =>
             getEffectiveColumnId(sub.status) === columnId &&
-            (filteredIds.has(sub.id) || (filteredIds.has(task.id) && activeFilterCount === 0)),
+            (filteredIds.has(sub.id) || filteredIds.has(task.id)),
         );
 
         const matchingSubtasks = baseStageSubtasks.filter((sub) => matchesSearch(sub));
@@ -1504,10 +1507,15 @@ export default function IssueBoard({ tasks, eyebrow, title, subtitle, projectId,
     <section className="panel min-w-0 p-3.5 sm:p-5">
       {/* Top Header */}
       <div className="flex items-center justify-between gap-1.5 sm:flex-wrap sm:gap-3">
-        <div className="min-w-0">
+        {/* Phones show the shorter mobileTitle (the page heading already names the project); the title wraps
+            to a second line rather than being cut off, and the buttons keep their size. */}
+        <div className="min-w-0 flex-1">
           <p className="eyebrow hidden sm:block">{eyebrow}</p>
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <h2 className="text-[15px] sm:text-[21px] font-bold tracking-tight whitespace-nowrap">{title}</h2>
+            <h2 className="min-w-0 break-words text-[15px] leading-tight sm:text-[21px] font-bold tracking-tight">
+              <span className="sm:hidden">{mobileTitle || title}</span>
+              <span className="hidden sm:inline">{title}</span>
+            </h2>
             <span className="inline-flex sm:hidden items-center justify-center rounded-full bg-[#e8f6ec] px-1.5 py-0.5 text-[11px] font-bold text-brand-800 shrink-0">
               {tasks.length}
             </span>
