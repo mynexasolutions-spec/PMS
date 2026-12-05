@@ -1,5 +1,6 @@
+import { canSeeProject, canSeeTask } from "@/lib/access";
 import { authorize } from "@/lib/auth";
-import { createNotification, createTask, getProject, getProjects, getTasks } from "@/lib/db/repo";
+import { createNotification, createTask, getProject, getProjects, getTask, getTasks } from "@/lib/db/repo";
 import { getUser } from "@/lib/db/users";
 import { PRIORITIES, TASK_STATUSES, TASK_TYPES } from "@/lib/constants";
 import { fail, readJson } from "@/lib/http";
@@ -14,7 +15,7 @@ export async function GET(request) {
   const allProjects = getProjects();
   const myProjectIds = new Set(
     allProjects
-      .filter((p) => (p.members || []).some((m) => m.userId === auth.user.id) || p.createdBy === auth.user.id)
+      .filter((p) => (p.members || []).some((m) => m.userId === auth.user.id && m.status !== "pending") || p.createdBy === auth.user.id)
       .map((p) => p.id),
   );
 
@@ -41,8 +42,14 @@ export async function POST(request) {
   if (body.projectId != null) {
     if (!Number.isInteger(body.projectId)) return fail("Invalid project.");
     if (!getProject(body.projectId)) return fail("Project not found.");
+    if (!canSeeProject(auth.user, body.projectId)) return fail("You are not a member of this project.", 403);
   }
-  if (body.parentId != null && !Number.isInteger(body.parentId)) return fail("Invalid parent task.");
+  if (body.parentId != null) {
+    if (!Number.isInteger(body.parentId)) return fail("Invalid parent task.");
+    const parent = getTask(body.parentId);
+    if (!parent || !canSeeTask(auth.user, parent)) return fail("Parent task not found.", 404);
+    if ((parent.projectId ?? null) !== (body.projectId ?? null)) return fail("A subtask must be in the same project as its parent.");
+  }
   // Anyone can assign a task to anyone on the team (only active team members, though).
   if (body.assigneeId != null && !(Number.isInteger(body.assigneeId) && getUser(body.assigneeId)?.active)) return fail("Choose an active team member to assign this to.");
 

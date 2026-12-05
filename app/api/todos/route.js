@@ -1,5 +1,6 @@
+import { canSeeProject } from "@/lib/access";
 import { authorize } from "@/lib/auth";
-import { createTodo, getProjects, getTodos } from "@/lib/db/repo";
+import { createTodo, getTodos } from "@/lib/db/repo";
 import { getUser } from "@/lib/db/users";
 import { DATE_RE, PRIORITIES, TIME_RE, TODO_STATUSES } from "@/lib/constants";
 import { fail, readJson } from "@/lib/http";
@@ -17,6 +18,7 @@ export async function GET(request) {
 
   if (projectIdParam) {
     const pId = Number(projectIdParam);
+    if (!canSeeProject(auth.user, pId)) return fail("Forbidden: You are not a member of this project.", 403);
     return Response.json({ todos: allTodos.filter((t) => t.projectId === pId) });
   }
 
@@ -41,6 +43,7 @@ export async function POST(request) {
   const status = body.status ?? "todo";
   if (!TODO_STATUSES.includes(status)) return fail("Invalid status.");
   if (body.projectId != null && !Number.isInteger(body.projectId)) return fail("Invalid project.");
+  if (body.projectId != null && !canSeeProject(auth.user, body.projectId)) return fail("You are not a member of this project.", 403);
   if (!DATE_RE.test(body.todoDate ?? "")) return fail("A valid date is required.");
   if (body.assigneeId != null && !(Number.isInteger(body.assigneeId) && getUser(body.assigneeId)?.active)) {
     return fail("Choose an active user account to assign this to.");

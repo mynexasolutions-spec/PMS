@@ -1,4 +1,6 @@
+import { canSeeProject } from "@/lib/access";
 import { authorize } from "@/lib/auth";
+import { getUser } from "@/lib/db/users";
 import { createActionRequest, getActionRequests } from "@/lib/db/repo";
 import { fail, readJson } from "@/lib/http";
 
@@ -29,12 +31,14 @@ export async function POST(request) {
 
   const assigneeId = Number(body?.assigneeId);
   if (!assigneeId) return fail("Assignee is required.", 400);
+  if (!getUser(assigneeId)?.active) return fail("Choose an active user to assign this to.", 400);
 
   const category = ["credentials", "env", "project_setup", "general"].includes(body?.category)
     ? body.category
     : "general";
 
   const projectId = body?.projectId ? Number(body.projectId) : null;
+  if (projectId && !canSeeProject(auth.user, projectId)) return fail("You are not a member of this project.", 403);
   const description = typeof body?.description === "string" ? body.description.trim() : "";
   const dueDate = typeof body?.dueDate === "string" ? body.dueDate : null;
 

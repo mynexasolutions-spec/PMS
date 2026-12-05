@@ -10,7 +10,8 @@ export async function PATCH(request, { params }) {
   if (auth.error) return auth.error;
 
   const id = await idFrom(params);
-  if (id === null || !getFocusItem(id)) return fail("Focus item not found.", 404);
+  const item = id === null ? null : getFocusItem(id);
+  if (!item || item.userId !== auth.user.id) return fail("Focus item not found.", 404);
 
   const body = await readJson(request);
   if (!body) return fail("Invalid request.");
@@ -28,7 +29,8 @@ export async function DELETE(request, { params }) {
 
   const id = await idFrom(params);
   if (id === null) return fail("Invalid focus item id.");
-  const isManager = auth.user.role === "admin" || auth.user.role === "manager";
-  if (!isManager) return fail("Only managers can delete focus items.", 403);
+  // Focus items are personal: you can delete your own.
+  const item = getFocusItem(id);
+  if (!item || item.userId !== auth.user.id) return fail("Focus item not found.", 404);
   return deleteFocusItem(id) ? noContent() : fail("Focus item not found.", 404);
 }

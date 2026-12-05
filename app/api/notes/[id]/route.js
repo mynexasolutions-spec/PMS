@@ -1,3 +1,4 @@
+import { canSeeProject, isWorkspaceAdmin } from "@/lib/access";
 import { authorize } from "@/lib/auth";
 import { deleteNote, getNote, getNoteFiles, updateNote } from "@/lib/db/repo";
 import { NOTE_TAGS } from "@/lib/constants";
@@ -19,7 +20,7 @@ export async function PATCH(request, { params }) {
   const note = getNote(id);
   if (!note) return fail("Note not found.", 404);
 
-  const isManager = auth.user.role === "admin" || auth.user.role === "manager";
+  const isManager = isWorkspaceAdmin(auth.user);
   if (!isManager && note.userId !== auth.user.id) {
     return fail("You can only edit your own notes.", 403);
   }
@@ -34,6 +35,7 @@ export async function PATCH(request, { params }) {
   if (content && content.length > MAX_CONTENT) return fail(`Keep the note under ${MAX_CONTENT} characters.`);
   if (body.tag != null && !NOTE_TAGS.includes(body.tag)) return fail("Invalid tag.");
   if (body.projectId != null && !Number.isInteger(body.projectId)) return fail("Invalid project.");
+  if (body.projectId != null && !canSeeProject(auth.user, body.projectId)) return fail("You are not a member of this project.", 403);
 
   return Response.json({ note: updateNote(id, { title, content, tag: body.tag, projectId: body.projectId }) });
 }
@@ -47,7 +49,7 @@ export async function DELETE(request, { params }) {
   const note = getNote(id);
   if (!note) return fail("Note not found.", 404);
 
-  const isManager = auth.user.role === "admin" || auth.user.role === "manager";
+  const isManager = isWorkspaceAdmin(auth.user);
   if (!isManager && note.userId !== auth.user.id) {
     return fail("You can only delete your own notes.", 403);
   }

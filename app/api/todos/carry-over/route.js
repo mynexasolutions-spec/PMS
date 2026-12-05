@@ -14,8 +14,8 @@ export async function POST(request) {
   const body = await readJson(request);
   if (!DATE_RE.test(body?.from ?? "") || !DATE_RE.test(body?.to ?? "")) return fail("Valid dates are required.");
 
-  const isManager = auth.user.role === "admin" || auth.user.role === "manager";
-  const userId = isManager ? null : auth.user.id;
-  const moved = carryOverTodos(body.from, body.to, userId);
-  return Response.json({ moved, todos: getTodos() });
+  // The daily board is personal: only your own to-dos move, and only your own come back.
+  const moved = carryOverTodos(body.from, body.to, auth.user.id);
+  const todos = getTodos().filter((t) => t.assigneeId === auth.user.id || (!t.assigneeId && t.createdBy === auth.user.id));
+  return Response.json({ moved, todos });
 }

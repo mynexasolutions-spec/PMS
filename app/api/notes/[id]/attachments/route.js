@@ -1,3 +1,4 @@
+import { isWorkspaceAdmin } from "@/lib/access";
 import { authorize } from "@/lib/auth";
 import { addAttachment, getNote } from "@/lib/db/repo";
 import { fail, idFrom } from "@/lib/http";
@@ -15,7 +16,7 @@ export async function POST(request, { params }) {
   const note = noteId === null ? null : getNote(noteId);
   if (!note) return fail("Note not found.", 404);
 
-  const isManager = auth.user.role === "admin" || auth.user.role === "manager";
+  const isManager = isWorkspaceAdmin(auth.user);
   if (!isManager && note.userId !== auth.user.id) {
     return fail("You can only add attachments to your own notes.", 403);
   }

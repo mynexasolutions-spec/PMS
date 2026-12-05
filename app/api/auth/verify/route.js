@@ -30,6 +30,7 @@ export async function POST(request) {
   try {
     // Activate user and mark email as verified
     const user = verifyUserEmail(record.userId);
+    if (!user?.active) return fail("Your account access has been blocked by the administrator.", 403);
 
     // Auto-login: start user session
     await startSession(user.id);

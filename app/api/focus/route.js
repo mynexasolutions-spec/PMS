@@ -10,7 +10,7 @@ export async function GET(request) {
   const auth = await authorize(request);
   if (auth.error) return auth.error;
 
-  return Response.json({ items: getFocusItems() });
+  return Response.json({ items: getFocusItems(auth.user.id) });
 }
 
 export async function POST(request) {
@@ -22,5 +22,5 @@ export async function POST(request) {
   if (!title) return fail("A focus item needs some text.");
   if (!DATE_RE.test(body.focusDate ?? "")) return fail("A valid date is required.");
 
-  return Response.json({ item: createFocusItem(title, body.focusDate) }, { status: 201 });
+  return Response.json({ item: createFocusItem(title, body.focusDate, auth.user.id) }, { status: 201 });
 }

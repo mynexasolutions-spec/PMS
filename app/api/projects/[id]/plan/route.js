@@ -1,4 +1,5 @@
-import { MANAGERS, authorize } from "@/lib/auth";
+import { canManageProject, canSeeProject } from "@/lib/access";
+import { authorize } from "@/lib/auth";
 import {
   createProjectActionPlan,
   deleteProjectActionPlan,
@@ -9,7 +10,6 @@ import {
   updateProjectActionPlan,
 } from "@/lib/db/repo";
 import { fail, idFrom, noContent, readJson } from "@/lib/http";
-import { isManager } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export async function GET(request, { params }) {
 
   const projectId = await idFrom(params);
   if (projectId === null || !getProject(projectId)) return fail("Project not found.", 404);
+  if (!canSeeProject(auth.user, projectId)) return fail("Forbidden: You are not a member of this project.", 403);
 
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month");
@@ -34,13 +35,14 @@ export async function GET(request, { params }) {
   return Response.json({ plans });
 }
 
-/** Managers and Admins create a new monthly plan. */
+/** Project Admins create a new monthly plan. */
 export async function POST(request, { params }) {
-  const auth = await authorize(request, MANAGERS);
+  const auth = await authorize(request);
   if (auth.error) return auth.error;
 
   const projectId = await idFrom(params);
   if (projectId === null || !getProject(projectId)) return fail("Project not found.", 404);
+  if (!canManageProject(auth.user, projectId)) return fail("Only a Project Admin can create plans.", 403);
 
   const body = await readJson(request);
   if (!body) return fail("Invalid request.");
@@ -74,6 +76,7 @@ export async function PATCH(request, { params }) {
 
   const projectId = await idFrom(params);
   if (projectId === null || !getProject(projectId)) return fail("Project not found.", 404);
+  if (!canSeeProject(auth.user, projectId)) return fail("Forbidden: You are not a member of this project.", 403);
 
   const body = await readJson(request);
   if (!body || !body.planId) return fail("Invalid request.");
@@ -81,7 +84,7 @@ export async function PATCH(request, { params }) {
   const existing = getProjectActionPlan(body.planId);
   if (!existing || existing.projectId !== projectId) return fail("Plan not found.", 404);
 
-  const canManage = isManager(auth.user);
+  const canManage = canManageProject(auth.user, projectId);
 
   const patch = {};
 
@@ -104,13 +107,14 @@ export async function PATCH(request, { params }) {
   return Response.json({ plan: updated });
 }
 
-/** Delete a monthly plan. */
+/** Delete a monthly plan (Project Admins only). */
 export async function DELETE(request, { params }) {
-  const auth = await authorize(request, MANAGERS);
+  const auth = await authorize(request);
   if (auth.error) return auth.error;
 
   const projectId = await idFrom(params);
   if (projectId === null || !getProject(projectId)) return fail("Project not found.", 404);
+  if (!canManageProject(auth.user, projectId)) return fail("Only a Project Admin can delete plans.", 403);
 
   const { searchParams } = new URL(request.url);
   const planId = Number(searchParams.get("planId"));

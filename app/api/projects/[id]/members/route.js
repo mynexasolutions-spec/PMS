@@ -1,5 +1,5 @@
 import { authorize } from "@/lib/auth";
-import { addProjectMember, areCollaborators, createNotification, getProject, getProjectMembers, inviteProjectMember, isProjectAdmin, leaveProject, removeProjectMember, updateProjectMemberRole } from "@/lib/db/repo";
+import { addProjectMember, areCollaborators, createNotification, getProject, getProjectMembers, inviteProjectMember, isProjectAdmin, isProjectMember, leaveProject, removeProjectMember, updateProjectMemberRole } from "@/lib/db/repo";
 import { getUser, getUserByEmail } from "@/lib/db/users";
 import { fail, idFrom, readJson } from "@/lib/http";
 
@@ -12,6 +12,7 @@ export async function GET(request, { params }) {
 
   const id = await idFrom(params);
   if (id === null || !getProject(id)) return fail("Project not found.", 404);
+  if (!isProjectMember(id, auth.user.id)) return fail("Forbidden: You are not a member of this project.", 403);
 
   const members = getProjectMembers(id);
   return Response.json({ members });

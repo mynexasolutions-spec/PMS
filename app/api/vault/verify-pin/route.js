@@ -1,6 +1,8 @@
 import { authorize } from "@/lib/auth";
 import { getUserVaultPin, setUserVaultPin } from "@/lib/db/users";
+import crypto from "node:crypto";
 import { fail, readJson } from "@/lib/http";
+import { grantVaultUnlock, revokeVaultUnlock, vaultUnlocked } from "@/lib/vaultUnlock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +13,13 @@ const COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 
 // In-memory tracker for rate limiting PIN verification attempts per user.
 // Survives page reloads and prevents brute forcing.
-const userAttempts = new Map();
+const userAttempts = globalThis.__nexaPinAttempts ?? (globalThis.__nexaPinAttempts = new Map());
+
+const samePin = (a, b) => {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
 
 export async function GET(request) {
   const auth = await authorize(request);
@@ -98,9 +106,10 @@ export async function POST(request) {
   const body = await readJson(request);
   const enteredPin = String(body?.pin || "").trim();
 
-  if (enteredPin === userPin) {
-    // Reset failed counter on successful unlock
+  if (samePin(enteredPin, userPin)) {
+    // Reset failed counter on successful unlock, and let the API decrypt this person's secrets for a while.
     userAttempts.delete(auth.user.id);
+    await grantVaultUnlock(auth.user.id);
     return Response.json(
       { ok: true, hasPin: true, message: "PIN verified successfully." },
       { headers: noStore }
@@ -148,6 +157,9 @@ export async function PUT(request) {
     return fail("Vault is currently in security lockout. Please wait before changing PIN.", 429);
   }
 
+  // Changing an existing PIN needs the vault to be unlocked with the current one.
+  if (!(await vaultUnlocked(auth.user.id))) return fail("Unlock My Credentials with your current PIN first.", 423);
+
   const body = await readJson(request);
   const newPin = String(body?.pin || "").trim();
   if (!/^\d{4}$/.test(newPin)) {
@@ -156,6 +168,7 @@ export async function PUT(request) {
 
   setUserVaultPin(auth.user.id, newPin);
   userAttempts.delete(auth.user.id);
+  await grantVaultUnlock(auth.user.id);
 
   return Response.json(
     { ok: true, hasPin: true, message: "Personal 4-digit PIN saved successfully." },
@@ -173,8 +186,11 @@ export async function DELETE(request) {
     return fail("Vault is currently in security lockout. Please wait before removing PIN.", 429);
   }
 
+  if (!(await vaultUnlocked(auth.user.id))) return fail("Unlock My Credentials with your current PIN first.", 423);
+
   setUserVaultPin(auth.user.id, null);
   userAttempts.delete(auth.user.id);
+  await revokeVaultUnlock();
 
   return Response.json(
     { ok: true, hasPin: false, message: "PIN removed. My Credentials is now unprotected." },

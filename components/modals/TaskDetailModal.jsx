@@ -132,7 +132,7 @@ export default function TaskDetailModal() {
     subtasks.length > 0 ? Math.round((completedSubtasks / subtasks.length) * 100) : 0;
 
   const isBlocked = task.status === "blocked" || Boolean(task.blockerReason);
-  const canDelete = can.deleteTask(currentUser, task);
+  const canDelete = can.deleteTaskIn(currentUser, task, projects);
 
   return createPortal(
     <div

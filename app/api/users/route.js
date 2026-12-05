@@ -1,4 +1,4 @@
-import { authorize } from "@/lib/auth";
+import { ADMINS, authorize } from "@/lib/auth";
 import { createUser, listUsers } from "@/lib/db/users";
 import { fail, readJson } from "@/lib/http";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/password";
@@ -15,9 +15,9 @@ export async function GET(request) {
   return Response.json({ users: listUsers() });
 }
 
-/** Any registered user can add new accounts. */
+/** Only a workspace admin can add accounts directly; everyone else signs up and verifies their e-mail. */
 export async function POST(request) {
-  const auth = await authorize(request);
+  const auth = await authorize(request, ADMINS);
   if (auth.error) return auth.error;
 
   const body = await readJson(request);

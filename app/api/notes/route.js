@@ -1,3 +1,4 @@
+import { canSeeProject } from "@/lib/access";
 import { authorize } from "@/lib/auth";
 import { createNote, getNotes } from "@/lib/db/repo";
 import { NOTE_TAGS } from "@/lib/constants";
@@ -30,6 +31,7 @@ export async function POST(request) {
   if (content.length > MAX_CONTENT) return fail(`Keep the note under ${MAX_CONTENT} characters.`);
   if (body.tag != null && !NOTE_TAGS.includes(body.tag)) return fail("Invalid tag.");
   if (body.projectId != null && !Number.isInteger(body.projectId)) return fail("Invalid project.");
+  if (body.projectId != null && !canSeeProject(auth.user, body.projectId)) return fail("You are not a member of this project.", 403);
 
   try {
     return Response.json({ note: createNote({ title, content, tag: body.tag ?? null, projectId: body.projectId ?? null, userId: auth.user.id }) }, { status: 201 });

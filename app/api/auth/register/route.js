@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { createEmailVerification, createUser, getUserForLogin } from "@/lib/db/users";
 import { sendVerificationEmail } from "@/lib/email";
+import { getBaseUrl } from "@/lib/baseUrl";
 import { fail, readJson } from "@/lib/http";
 import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/password";
 
@@ -9,11 +10,6 @@ export const dynamic = "force-dynamic";
 
 const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
 
-function getBaseUrl(request) {
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "localhost:3000";
-  const proto = request.headers.get("x-forwarded-proto") || (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 export async function POST(request) {
   const body = await readJson(request);
