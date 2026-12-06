@@ -31,6 +31,7 @@ export default function NotificationBell() {
     markAllNotificationsAsRead,
     refreshNotifications,
     refreshProjectInvites,
+    respondExpenseInvite,
     notify,
   } = useApp();
   const [open, setOpen] = useState(false);
@@ -49,6 +50,21 @@ export default function NotificationBell() {
 
   async function respondToInvite(notification, action, event) {
     if (event) event.stopPropagation();
+
+    if (notification.type === "expense_invite") {
+      const folderId = notification.metadata?.expenseFolderId;
+      if (!folderId) return;
+      setActionBusy(notification.id);
+      const { ok } = await respondExpenseInvite({ folderId, action });
+      setActionBusy(null);
+      if (!ok) return;
+      markNotificationAsRead?.(notification.id);
+      if (action === "accept") {
+        setOpen(false);
+        router.push(`/expenses/${folderId}`);
+      }
+      return;
+    }
 
     if (notification.type === "collaborator_invite") {
       const connectionId = notification.metadata?.connectionId;
@@ -166,6 +182,7 @@ export default function NotificationBell() {
                 {notifications.map((item) => {
                   const isInvite =
                     item.type === "project_invite" ||
+                    item.type === "expense_invite" ||
                     item.type === "collaborator_invite" ||
                     item.title?.toLowerCase().includes("invitation") ||
                     item.title?.toLowerCase().includes("collaborator request");

@@ -97,6 +97,7 @@ export default function ConfirmDialog({ state, onClose }) {
 
   return createPortal(
     <div
+      data-confirm-dialog=""
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 md:p-8 bg-ink/45 backdrop-blur-[3px] animate-in fade-in duration-150"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {

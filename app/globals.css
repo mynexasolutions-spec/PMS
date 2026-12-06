@@ -231,6 +231,149 @@
 }
 
 
+/* Expense Management pages and their modals (.wide-type): headings and big figures (17px and up) grow on wide screens too,
+   on top of the body-text scaling above. Scoped, so headings elsewhere in the app keep their sizes. */
+@media (min-width: 1536px) {
+  .wide-type .sm\:text-\[20px\] { font-size: 21.5px; }
+  .wide-type .text-\[17px\] { font-size: 18.5px; }
+  .wide-type .text-\[18px\] { font-size: 19.5px; }
+  .wide-type .text-\[19px\] { font-size: 20.5px; }
+  .wide-type .text-\[21px\],
+  .wide-type .sm\:text-\[21px\] { font-size: 23px; }
+}
+
+@media (min-width: 1920px) {
+  .wide-type .sm\:text-\[20px\] { font-size: 23px; }
+  .wide-type .text-\[17px\] { font-size: 20px; }
+  .wide-type .text-\[18px\] { font-size: 21px; }
+  .wide-type .text-\[19px\] { font-size: 22px; }
+  .wide-type .text-\[21px\],
+  .wide-type .sm\:text-\[21px\] { font-size: 25px; }
+}
+
+@media (min-width: 2560px) {
+  .wide-type .sm\:text-\[20px\] { font-size: 26px; }
+  .wide-type .text-\[17px\] { font-size: 22px; }
+  .wide-type .text-\[18px\] { font-size: 23px; }
+  .wide-type .text-\[19px\] { font-size: 24px; }
+  .wide-type .text-\[21px\],
+  .wide-type .sm\:text-\[21px\] { font-size: 28px; }
+}
+
+/* AI assistant panels (.ai-panel: Task and Expense assistants): its chat text is small and fixed, so it grows more than the
+   app-wide scaling above as the screen widens (scoped, so it beats the general .text-[Npx] rules). */
+@media (min-width: 1536px) {
+  .ai-panel .text-\[11px\] { font-size: 12px; }
+  .ai-panel .text-\[11\.5px\] { font-size: 12.5px; }
+  .ai-panel .text-\[12px\] { font-size: 13px; }
+  .ai-panel .text-\[12\.5px\] { font-size: 13.5px; }
+  .ai-panel .text-\[13px\],
+  .ai-panel .sm\:text-\[13px\] { font-size: 14.5px; }
+  .ai-panel .text-\[13\.5px\] { font-size: 15px; }
+  .ai-panel .text-\[15px\] { font-size: 16.5px; }
+  .ai-panel .sm\:text-\[15\.5px\] { font-size: 17px; }
+}
+@media (min-width: 1920px) {
+  .ai-panel .text-\[11px\] { font-size: 13px; }
+  .ai-panel .text-\[11\.5px\] { font-size: 14px; }
+  .ai-panel .text-\[12px\] { font-size: 14.5px; }
+  .ai-panel .text-\[12\.5px\] { font-size: 15px; }
+  .ai-panel .text-\[13px\],
+  .ai-panel .sm\:text-\[13px\] { font-size: 16px; }
+  .ai-panel .text-\[13\.5px\] { font-size: 16.5px; }
+  .ai-panel .text-\[15px\] { font-size: 18px; }
+  .ai-panel .sm\:text-\[15\.5px\] { font-size: 19px; }
+}
+@media (min-width: 2560px) {
+  .ai-panel .text-\[11px\] { font-size: 15px; }
+  .ai-panel .text-\[11\.5px\] { font-size: 16px; }
+  .ai-panel .text-\[12px\] { font-size: 16.5px; }
+  .ai-panel .text-\[12\.5px\] { font-size: 17.5px; }
+  .ai-panel .text-\[13px\],
+  .ai-panel .sm\:text-\[13px\] { font-size: 18.5px; }
+  .ai-panel .text-\[13\.5px\] { font-size: 19px; }
+  .ai-panel .text-\[15px\] { font-size: 21px; }
+  .ai-panel .sm\:text-\[15\.5px\] { font-size: 22px; }
+}
+
+/* Expense Kanban board (.kanban-board): card and column text grows with the screen, more than the
+   app-wide scaling above, so cards stay readable on wide monitors. Icons on the cards grow with the text. */
+@media (min-width: 1536px) {
+  .kanban-board .text-\[11px\] { font-size: 12px; }
+  .kanban-board .text-\[11\.5px\] { font-size: 12.5px; }
+  .kanban-board .text-\[12px\] { font-size: 13px; }
+  .kanban-board .text-\[12\.5px\] { font-size: 13.5px; }
+  .kanban-board .text-\[13px\] { font-size: 14.5px; }
+  .kanban-board .text-\[14px\] { font-size: 15px; }
+  .kanban-board .text-\[14\.5px\] { font-size: 16px; }
+}
+@media (min-width: 1920px) {
+  .kanban-board .text-\[11px\] { font-size: 13px; }
+  .kanban-board .text-\[11\.5px\] { font-size: 13.5px; }
+  .kanban-board .text-\[12px\] { font-size: 14px; }
+  .kanban-board .text-\[12\.5px\] { font-size: 14.5px; }
+  .kanban-board .text-\[13px\] { font-size: 16px; }
+  .kanban-board .text-\[14px\] { font-size: 16px; }
+  .kanban-board .text-\[14\.5px\] { font-size: 17.5px; }
+  .kanban-board article svg.lucide { width: 1.15em; height: 1.15em; }
+}
+@media (min-width: 2560px) {
+  .kanban-board .text-\[11px\] { font-size: 15px; }
+  .kanban-board .text-\[11\.5px\] { font-size: 15.5px; }
+  .kanban-board .text-\[12px\] { font-size: 16.5px; }
+  .kanban-board .text-\[12\.5px\] { font-size: 17px; }
+  .kanban-board .text-\[13px\] { font-size: 18.5px; }
+  .kanban-board .text-\[14px\] { font-size: 19px; }
+  .kanban-board .text-\[14\.5px\] { font-size: 20.5px; }
+}
+
+/* Project Chat (.chat-panel): chat text grows with the screen, more than the app-wide scaling above. */
+@media (min-width: 1536px) {
+  .chat-panel .text-\[9\.5px\] { font-size: 10.5px; }
+  .chat-panel .text-\[10\.5px\] { font-size: 11.5px; }
+  .chat-panel .text-\[11px\] { font-size: 12px; }
+  .chat-panel .text-\[11\.5px\] { font-size: 12.5px; }
+  .chat-panel .text-\[12px\] { font-size: 13px; }
+  .chat-panel .text-\[12\.5px\] { font-size: 13.5px; }
+  .chat-panel .text-\[13px\],
+  .chat-panel .sm\:text-\[13px\] { font-size: 14px; }
+  .chat-panel .text-\[14px\],
+  .chat-panel .sm\:text-\[14px\] { font-size: 15.5px; }
+  .chat-panel .text-\[15px\] { font-size: 16.5px; }
+  .chat-panel .text-\[15\.5px\],
+  .chat-panel .sm\:text-\[15\.5px\] { font-size: 17px; }
+}
+@media (min-width: 1920px) {
+  .chat-panel .text-\[9\.5px\] { font-size: 11px; }
+  .chat-panel .text-\[10\.5px\] { font-size: 12.5px; }
+  .chat-panel .text-\[11px\] { font-size: 13px; }
+  .chat-panel .text-\[11\.5px\] { font-size: 13.5px; }
+  .chat-panel .text-\[12px\] { font-size: 14px; }
+  .chat-panel .text-\[12\.5px\] { font-size: 14.5px; }
+  .chat-panel .text-\[13px\],
+  .chat-panel .sm\:text-\[13px\] { font-size: 15px; }
+  .chat-panel .text-\[14px\],
+  .chat-panel .sm\:text-\[14px\] { font-size: 17px; }
+  .chat-panel .text-\[15px\] { font-size: 18px; }
+  .chat-panel .text-\[15\.5px\],
+  .chat-panel .sm\:text-\[15\.5px\] { font-size: 18.5px; }
+}
+@media (min-width: 2560px) {
+  .chat-panel .text-\[9\.5px\] { font-size: 13px; }
+  .chat-panel .text-\[10\.5px\] { font-size: 14.5px; }
+  .chat-panel .text-\[11px\] { font-size: 15px; }
+  .chat-panel .text-\[11\.5px\] { font-size: 15.5px; }
+  .chat-panel .text-\[12px\] { font-size: 16.5px; }
+  .chat-panel .text-\[12\.5px\] { font-size: 17px; }
+  .chat-panel .text-\[13px\],
+  .chat-panel .sm\:text-\[13px\] { font-size: 18px; }
+  .chat-panel .text-\[14px\],
+  .chat-panel .sm\:text-\[14px\] { font-size: 20px; }
+  .chat-panel .text-\[15px\] { font-size: 21px; }
+  .chat-panel .text-\[15\.5px\],
+  .chat-panel .sm\:text-\[15\.5px\] { font-size: 22px; }
+}
+
 body {
   background:
     radial-gradient(900px 500px at 100% 100%, rgba(120, 210, 150, 0.14), transparent 70%),
@@ -362,15 +505,15 @@ body {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #d4e2d8;
+    background: #c3d5c8;
     border-radius: 9999px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #a9c7b1;
+    background: #9fbfa8;
   }
   .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: #d4e2d8 transparent;
+    scrollbar-color: #c3d5c8 transparent;
   }
 
   /* Hide scrollbar utility */

@@ -8,6 +8,7 @@ import TaskDetailModal from "@/components/modals/TaskDetailModal";
 import ProjectModal from "@/components/modals/ProjectModal";
 import StickyModal from "@/components/modals/StickyModal";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import FloatingMenus from "@/components/ui/FloatingMenus";
 import { useApp } from "@/components/AppProvider";
 
 export default function AppShell({ children }) {
@@ -23,6 +24,7 @@ export default function AppShell({ children }) {
 
   return (
     <div className="flex min-h-screen">
+      <FloatingMenus />
       <Sidebar />
       {/* overflow-x-clip (not hidden) so an over-wide child can never add a page-level horizontal scrollbar. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">

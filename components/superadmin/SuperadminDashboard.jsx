@@ -22,6 +22,7 @@ import {
   UserCheck,
   Users,
   XCircle,
+  Wallet,
 } from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
 import { request } from "@/lib/api";
@@ -59,6 +60,7 @@ export default function SuperadminDashboard({ data, superadminEmail }) {
   const [expandedProjectIds, setExpandedProjectIds] = useState(() => new Set());
   const [loggingOut, setLoggingOut] = useState(false);
   const [togglingUserId, setTogglingUserId] = useState(null);
+  const [expenseTogglingId, setExpenseTogglingId] = useState(null);
 
   const { stats, accounts, projects } = data;
 
@@ -121,6 +123,18 @@ export default function SuperadminDashboard({ data, superadminEmail }) {
     if (ok) {
       router.refresh();
     }
+  }
+
+  // Expense Management is a per-account feature: switching it off hides that account's expense folders.
+  async function handleToggleExpenseAccess(e, account) {
+    e.stopPropagation();
+    if (expenseTogglingId) return;
+    setExpenseTogglingId(account.id);
+    const { ok } = await request(`/api/superadmin/users/${account.id}`, "PATCH", {
+      expenseAccess: !account.expenseAccess,
+    });
+    setExpenseTogglingId(null);
+    if (ok) router.refresh();
   }
 
   return (
@@ -349,6 +363,31 @@ export default function SuperadminDashboard({ data, superadminEmail }) {
                               Joined Projects
                             </span>
                           </div>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(acc.expenseAccess)}
+                            disabled={expenseTogglingId === acc.id}
+                            onClick={(e) => handleToggleExpenseAccess(e, acc)}
+                            title={acc.expenseAccess ? "Expense Management is on: click to switch off (their expense folders get hidden)" : "Give this account Expense Management"}
+                            className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-[12.5px] font-semibold transition disabled:opacity-50 ${
+                              acc.expenseAccess
+                                ? "border-brand-300 bg-[#eef8f0] text-brand-800 hover:bg-[#e0f2e5]"
+                                : "border-line bg-white text-ink/70 hover:bg-[#f6faf7]"
+                            }`}
+                          >
+                            {expenseTogglingId === acc.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />}
+                            <span>Expense</span>
+                            <span
+                              aria-hidden="true"
+                              className={`relative h-[18px] w-[32px] rounded-full transition ${acc.expenseAccess ? "bg-brand-600" : "bg-gray-300"}`}
+                            >
+                              <span
+                                className={`absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-all ${acc.expenseAccess ? "left-[16px]" : "left-[2px]"}`}
+                              />
+                            </span>
+                          </button>
 
                           <button
                             type="button"

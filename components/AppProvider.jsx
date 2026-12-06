@@ -39,6 +39,8 @@ export function AppProvider({ initial, children }) {
   const [commentCounts, setCommentCounts] = useState(initial.commentCounts);
   const [notifications, setNotifications] = useState(initial.notifications ?? []);
   const [actionRequests, setActionRequests] = useState(initial.actionRequests ?? []);
+  const [expenseNav, setExpenseNav] = useState(Boolean(initial.expenseNav));
+  const [expenseInvites, setExpenseInvites] = useState(initial.expenseInvites ?? []);
   const currentUser = initial.user;
 
   const [query, setQuery] = useState("");
@@ -151,6 +153,13 @@ export function AppProvider({ initial, children }) {
       window.clearInterval(interval);
       window.removeEventListener("focus", refreshNotifications);
     };
+  }, [currentUser]);
+
+  // The superadmin can switch Expense Management on or off at any time: re-check when the window regains focus.
+  useEffect(() => {
+    if (!currentUser) return;
+    window.addEventListener("focus", refreshExpenseAccess);
+    return () => window.removeEventListener("focus", refreshExpenseAccess);
   }, [currentUser]);
 
 
@@ -359,6 +368,30 @@ export function AppProvider({ initial, children }) {
     setProjectInvites((prev) => prev.filter((inv) => inv.projectId !== projectId));
     refreshNotifications();
     refreshCollaborators();
+    return { ok: true, data };
+  }
+
+  // ---------- expense management ----------
+
+  /** Re-reads whether the sidebar shows Expense Management and the pending expense-folder invitations. */
+  async function refreshExpenseAccess() {
+    const { ok, data } = await request("/api/expense-folders", "GET");
+    if (!ok || !data) return null;
+    setExpenseNav(Boolean(data.canCreate || data.folders?.length));
+    setExpenseInvites(data.invites ?? []);
+    return data;
+  }
+
+  async function respondExpenseInvite({ folderId, action }) {
+    const { ok, data } = await request("/api/expense-folders/invites", "POST", { folderId, action });
+    if (!ok) {
+      notify(data?.error ?? "Could not respond to the invitation.");
+      return { ok: false };
+    }
+    notify(action === "accept" ? `Joined "${data.folderName}"!` : "Invitation declined.");
+    setExpenseInvites((current) => current.filter((invite) => invite.folderId !== folderId));
+    if (action === "accept") setExpenseNav(true);
+    refreshNotifications();
     return { ok: true, data };
   }
 
@@ -691,6 +724,7 @@ export function AppProvider({ initial, children }) {
     // data
     tasks, projects, setProjects, notes, todos, sticky, focusItems, users, collaborators, collaboratorRequests, pendingCollaboratorRequestsCount, projectInvites, pendingProjectInvitesCount, commentCounts, currentUser, notifications, unreadNotificationsCount, markNotificationAsRead, markAllNotificationsAsRead, refreshNotifications,
     signOut, addUser, editUser, setCommentCount, refreshCollaborators, inviteCollaborator, respondCollaboratorRequest, removeCollaborator, refreshProjectInvites, respondProjectInvite,
+    expenseNav, expenseInvites, refreshExpenseAccess, respondExpenseInvite,
     // ui state
     query, setQuery, toast, notify, now, todayDate, sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed, toggleSidebarCollapsed: () => setSidebarCollapsed((v) => !v),
     dialogState, confirmDialog, alertDialog, closeDialog, confirmModal: confirmDialog, alertModal: alertDialog,

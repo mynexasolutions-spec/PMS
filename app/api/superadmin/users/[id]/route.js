@@ -5,7 +5,7 @@ import { getSuperadminSession } from "@/lib/superadmin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Toggle user active/blocked status from the Superadmin Dashboard. */
+/** From the Superadmin Dashboard: { active } blocks or unblocks an account; { expenseAccess } switches Expense Management. */
 export async function PATCH(request, { params }) {
   const session = await getSuperadminSession();
   if (!session) {
@@ -19,8 +19,14 @@ export async function PATCH(request, { params }) {
   }
 
   const body = await readJson(request);
-  if (!body || typeof body.active !== "boolean") {
+  if (!body || (typeof body.active !== "boolean" && typeof body.expenseAccess !== "boolean")) {
     return fail("Invalid request.", 400);
+  }
+
+  // Switching Expense Management off hides this account's expense folders from everyone; the data is kept.
+  if (typeof body.expenseAccess === "boolean") {
+    const updated = updateUser(id, { expenseAccess: body.expenseAccess });
+    return Response.json({ user: updated });
   }
 
   const updated = updateUser(id, { active: body.active });

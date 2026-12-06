@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+
+// Open modals, oldest first: only the last one answers Esc.
+const openModals = [];
 
 const widths = {
   narrow: "max-w-[460px]",
@@ -21,20 +24,37 @@ export default function Modal({
   children,
   size = "default",
   compact = false,
+  footer = null,
+  panelClassName = "",
 }) {
   const [mounted, setMounted] = useState(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     setMounted(true);
-    const onKey = (event) => event.key === "Escape" && onClose();
+    // Modals can open on top of each other (an activity inside a project): Esc closes only the top one,
+    // and nothing while a confirm dialog is up, since that dialog handles Esc itself.
+    const token = {};
+    openModals.push(token);
+    const onKey = (event) => {
+      if (event.key !== "Escape" || openModals.at(-1) !== token) return;
+      if (document.querySelector("[data-confirm-dialog]")) return;
+      closeRef.current();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      openModals.splice(openModals.indexOf(token), 1);
+    };
+  }, []);
 
   if (!mounted) return null;
 
   return createPortal(
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/45 p-3.5 sm:p-5 backdrop-blur-[2px] animate-in fade-in duration-150"
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
@@ -42,7 +62,7 @@ export default function Modal({
       <div
         className={`flex flex-col w-full max-h-[88dvh] sm:max-h-[90vh] overflow-hidden ${
           compact ? "rounded-2xl" : "rounded-2xl sm:rounded-3xl"
-        } bg-white shadow-2xl border border-line/80 ${widths[size]} animate-in zoom-in-95 duration-150`}
+        } bg-white shadow-2xl border border-line/80 ${widths[size]} ${panelClassName} animate-in zoom-in-95 duration-150`}
       >
         <div
           className={`shrink-0 flex items-start gap-2.5 sm:gap-3 border-b border-line/60 ${
@@ -92,12 +112,17 @@ export default function Modal({
         </div>
 
         <div
-          className={`flex-1 overflow-y-auto overscroll-contain no-scrollbar sm:custom-scrollbar ${
+          className={`flex-1 overflow-y-auto overscroll-contain custom-scrollbar ${
             compact ? "px-4 pt-3.5 pb-4 sm:p-5" : "px-4 pt-3.5 pb-4 sm:p-6"
           }`}
         >
           {children}
         </div>
+
+        {/* Optional action bar that stays visible while the body scrolls. */}
+        {footer && (
+          <div className={`shrink-0 border-t border-line/60 bg-white ${compact ? "px-4 py-3 sm:px-5" : "px-4 py-3 sm:px-6"}`}>{footer}</div>
+        )}
       </div>
     </div>,
     document.body

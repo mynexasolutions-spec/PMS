@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, ShieldCheck, FolderKanban, Calendar, FileText, SquareCheckBig, StickyNote, Users, KeyRound } from "lucide-react";
+import { LayoutGrid, ShieldCheck, FolderKanban, Calendar, FileText, SquareCheckBig, StickyNote, Users, KeyRound, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 const sectionLabel = "px-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink/70";
@@ -32,6 +32,8 @@ export default function Sidebar() {
       badge: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
       badgeHighlight: pendingRequestsCount > 0,
     },
+    // Only for accounts the superadmin enabled, and for people who accepted an invitation to an expense folder.
+    ...(app.expenseNav ? [{ label: "Expense Management", icon: Wallet, href: "/expenses" }] : []),
   ];
 
   const navPersonal = [

@@ -125,7 +125,7 @@ export default function NoteDetailModal({ note, onClose, onEdit, onDelete }) {
         </div>
 
         {/* Scrollable Note Content */}
-        <div className="flex-1 overflow-y-auto py-4 sm:py-5 pr-1 select-text space-y-4 no-scrollbar sm:custom-scrollbar">
+        <div className="flex-1 overflow-y-auto py-4 sm:py-5 pr-1 select-text space-y-4 custom-scrollbar">
           <h2 className="break-words text-[19px] sm:text-[22px] font-extrabold leading-snug tracking-tight text-ink">
             {note.title}
           </h2>

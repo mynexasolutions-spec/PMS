@@ -25,7 +25,7 @@ function TypingDots() {
 
 function AssistantAvatar() {
   return (
-    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-sm">
+    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full min-[1920px]:h-8 min-[1920px]:w-8 min-[2560px]:h-10 min-[2560px]:w-10 bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-sm">
       <Sparkles size={14} />
     </span>
   );
@@ -110,7 +110,7 @@ export default function AiTaskAgent({ projectId = null }) {
   const panel = (
     <div className="fixed inset-0 z-[80] flex justify-end" role="dialog" aria-modal="true" aria-label="AI Task Assistant">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/20 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#fbfdfb] shadow-2xl sm:m-3 sm:h-[calc(100dvh-1.5rem)] sm:max-w-[440px] sm:rounded-3xl sm:border sm:border-line lg:max-w-[480px] xl:max-w-[520px] 2xl:m-4 2xl:h-[calc(100dvh-2rem)] 2xl:max-w-[600px]">
+      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#fbfdfb] shadow-2xl sm:m-3 sm:h-[calc(100dvh-1.5rem)] sm:max-w-[440px] sm:rounded-3xl sm:border sm:border-line lg:max-w-[480px] xl:max-w-[520px] 2xl:m-4 2xl:h-[calc(100dvh-2rem)] 2xl:max-w-[600px] min-[1920px]:max-w-[680px] min-[2560px]:m-6 min-[2560px]:h-[calc(100dvh-3rem)] min-[2560px]:max-w-[840px] ai-panel">
         {/* Header */}
         <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-900 px-4 pb-4 pt-[max(0.875rem,env(safe-area-inset-top))] text-white sm:px-5 sm:pb-5 sm:pt-4">
           <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand-400/25 blur-2xl" />
@@ -138,7 +138,7 @@ export default function AiTaskAgent({ projectId = null }) {
         </div>
 
         {/* Conversation */}
-        <div ref={listRef} className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-4 sm:py-5 2xl:px-6">
+        <div ref={listRef} className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-4 sm:py-5 2xl:px-6 min-[2560px]:px-8 min-[2560px]:py-7">
           {messages.length === 0 && (
             <div>
               <div className="mb-4 text-center">
@@ -146,7 +146,7 @@ export default function AiTaskAgent({ projectId = null }) {
                   <Sparkles size={22} />
                 </span>
                 <p className="text-[15px] font-bold text-ink">What should we get done?</p>
-                <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-muted xl:max-w-[340px] 2xl:max-w-[400px]">
+                <p className="mx-auto mt-1 max-w-[300px] text-[12.5px] text-muted xl:max-w-[340px] 2xl:max-w-[400px] min-[1920px]:max-w-[460px] min-[2560px]:max-w-[560px]">
                   Paste a list of tasks or describe what you need. I&apos;ll add them to the board for you.
                 </p>
               </div>
@@ -260,7 +260,7 @@ export default function AiTaskAgent({ projectId = null }) {
               type="submit"
               disabled={busy || !input.trim()}
               title="Send (Enter)"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-700 text-white shadow-sm transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-brand-200"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl min-[1920px]:h-10 min-[1920px]:w-10 min-[2560px]:h-12 min-[2560px]:w-12 bg-brand-700 text-white shadow-sm transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-brand-200"
             >
               <ArrowUp size={17} />
             </button>
