@@ -1,5 +1,6 @@
 import { authorize } from "@/lib/auth";
 import { deleteStickyNote, getStickyNote, isProjectAdmin, isProjectMember, updateStickyNote } from "@/lib/db/repo";
+import { folderRole } from "@/lib/db/expenses";
 import { isStickyColor, STICKY_CATEGORIES } from "@/lib/constants";
 import { fail, idFrom, noContent, readJson } from "@/lib/http";
 
@@ -17,7 +18,9 @@ export async function PATCH(request, { params }) {
 
   const isManager = auth.user.role === "admin" || auth.user.role === "manager";
 
-  if (note.projectId) {
+  if (note.expenseFolderId) {
+    if (!folderRole(note.expenseFolderId, auth.user.id)) return fail("Sticky note not found.", 404);
+  } else if (note.projectId) {
     const isMember = isProjectMember(note.projectId, auth.user.id);
     if (!isMember && !isManager) {
       return fail("Forbidden: You are not a member of this project.", 403);
@@ -56,7 +59,13 @@ export async function DELETE(request, { params }) {
 
   const isManager = auth.user.role === "admin" || auth.user.role === "manager";
 
-  if (note.projectId) {
+  if (note.expenseFolderId) {
+    const role = folderRole(note.expenseFolderId, auth.user.id);
+    if (!role) return fail("Sticky note not found.", 404);
+    if (role !== "admin" && note.userId !== auth.user.id) {
+      return fail("Forbidden: Only the note creator or a folder admin can delete this note.", 403);
+    }
+  } else if (note.projectId) {
     const isProjAdm = isProjectAdmin(note.projectId, auth.user.id);
     const canDelete = isProjAdm || note.userId === auth.user.id || isManager;
     if (!canDelete) {

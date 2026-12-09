@@ -29,6 +29,7 @@ export default function PaymentFormModal({ ctx, payment = null, projectId = null
       mode: payment?.mode ?? "upi",
       reference: payment?.reference ?? "",
       notes: payment?.notes ?? defaults?.notes ?? "",
+      receivedBy: payment ? String(payment.receivedBy ?? "") : String(currentUser.id),
     };
   });
   const [file, setFile] = useState(null);
@@ -38,6 +39,11 @@ export default function PaymentFormModal({ ctx, payment = null, projectId = null
   const set = (key) => (e) => setForm((current) => ({ ...current, [key]: e.target.value }));
 
   const project = view.projects.find((p) => p.id === Number(form.projectId));
+  const members = view.members.filter((m) => m.status === "accepted");
+  // Payments may not add up to more than the project's total amount (rejected ones don't count). The server checks too.
+  const alreadyLogged = project ? view.payments.filter((x) => x.projectId === project.id && x.status !== "rejected" && x.id !== payment?.id).reduce((sum, x) => sum + x.amount, 0) : 0;
+  const leftToLog = project?.dealValue > 0 ? Math.max(0, project.dealValue - alreadyLogged) : null;
+  const overTotal = leftToLog !== null && payment?.status !== "rejected" && Number(form.amount) > leftToLog + 0.005;
   const proofUrl = payment?.proofName ? `/api/expense-folders/${view.folder.id}/expenses/receipt?paymentId=${payment.id}` : null;
 
   async function submit(event) {
@@ -87,7 +93,7 @@ export default function PaymentFormModal({ ctx, payment = null, projectId = null
         <button type="button" onClick={onClose} className="btn-secondary btn-compact">
           Cancel
         </button>
-        <button type="submit" form="payment-form" disabled={busy} className="btn-primary btn-compact">
+        <button type="submit" form="payment-form" disabled={busy || overTotal} className="btn-primary btn-compact">
           {busy ? "Saving…" : payment ? "Save changes" : isAdmin ? "Record payment" : "Submit for verification"}
         </button>
       </div>
@@ -101,7 +107,7 @@ export default function PaymentFormModal({ ctx, payment = null, projectId = null
       subtitle={
         payment ? (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <StatusBadge status={payment.status} /> Recorded by {payment.createdByName ?? "—"}
+            <StatusBadge status={payment.status} /> Recorded by {payment.createdByName ?? "—"} · Received by {payment.receivedByName ?? "—"}
           </span>
         ) : null
       }
@@ -128,20 +134,38 @@ export default function PaymentFormModal({ ctx, payment = null, projectId = null
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
-                    {p.clientName ? ` · ${p.clientName}` : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label className="field">
               Amount (₹)
-              <input required autoFocus={!payment} type="number" min="0.01" step="0.01" inputMode="decimal" value={form.amount} onChange={set("amount")} />
+              <input required autoFocus={!payment} type="number" min="0.01" step="0.01" inputMode="decimal" value={form.amount} onChange={set("amount")} aria-invalid={overTotal} className={overTotal ? "border-red-400! focus:ring-red-200!" : ""} />
             </label>
             <label className="field">
               Date received
               <input required type="date" value={form.paymentDate} onChange={set("paymentDate")} />
             </label>
           </div>
+          <label className="field">
+            Received by
+            <select value={form.receivedBy} onChange={set("receivedBy")}>
+              <option value="">Not set</option>
+              {members.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                  {m.userId === currentUser.id ? " (you)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          {overTotal && (
+            <p role="alert" className="-mt-1 rounded-lg bg-red-50 px-3 py-2 text-[12.5px] font-medium text-red-700 ring-1 ring-red-200">
+              {leftToLog > 0
+                ? `Amount is more than the project's total (${formatINR(project.dealValue)}). Only ${formatINR(leftToLog)} is left to collect.`
+                : `The project's total amount (${formatINR(project.dealValue)}) has already been received in full.`}
+            </p>
+          )}
           {project && !payment && (
             <p className="-mt-1 text-[12.5px] text-muted">
               Project amount {formatINR(project.dealValue)} · received {formatINR(project.paidTotal)} · <strong className="text-ink">to collect {formatINR(project.toCollect)}</strong>

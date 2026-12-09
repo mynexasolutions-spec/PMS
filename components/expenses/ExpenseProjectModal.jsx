@@ -24,14 +24,35 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
     startDate: project?.startDate ?? defaults?.startDate ?? "",
     deadline: project?.deadline ?? "",
     columnId: String(project?.columnId ?? columnId ?? view.columns[0]?.id ?? ""),
-    onboardedBy: String(project?.onboardedBy ?? currentUser.id),
+    onboardedBy: project ? String(project.onboardedBy ?? "") : String(currentUser.id),
   }));
-  const [token, setToken] = useState({ tokenAmount: "", tokenDate: todayDate ?? "", tokenMode: "upi", tokenReference: "" });
+  // Mode and reference are not asked at onboarding: the token is recorded as "other" and can be edited later.
+  const [token, setToken] = useState({ tokenAmount: "", tokenDate: todayDate ?? "", tokenMode: "other", tokenReceivedBy: String(currentUser.id) });
   const [hasToken, setHasToken] = useState(false);
+  const [stageBeforeToken, setStageBeforeToken] = useState(null);
+  // A project whose client paid a token is onboarded: ticking the box moves it to that stage, unticking puts it back.
+  const onboardedColumn = view.columns.find((c) => c.name.trim().toLowerCase() === "onboarded");
+  function toggleToken(checked) {
+    setHasToken(checked);
+    if (!onboardedColumn) return;
+    if (checked) {
+      setStageBeforeToken(form.columnId);
+      setForm((current) => ({ ...current, columnId: String(onboardedColumn.id) }));
+    } else if (stageBeforeToken !== null) {
+      setForm((current) => ({ ...current, columnId: stageBeforeToken }));
+      setStageBeforeToken(null);
+    }
+  }
   const [panel, setPanel] = useState(() => (project && activitiesOf(view, project.id).length ? "activities" : "payments"));
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((current) => ({ ...current, [key]: e.target.value }));
   const setTok = (key) => (e) => setToken((current) => ({ ...current, [key]: e.target.value }));
+
+  // Money checks (the server checks too): a token can't exceed the total amount, and the total can't drop below what is already logged.
+  const total = Number(form.dealValue) || 0;
+  const tokenOverTotal = !project && hasToken && total > 0 && Number(token.tokenAmount) > total;
+  const logged = project ? view.payments.filter((x) => x.projectId === project.id && x.status !== "rejected").reduce((sum, x) => sum + x.amount, 0) : 0;
+  const totalBelowLogged = Boolean(project) && total > 0 && logged > total + 0.005;
 
   if (projectId && !project) return null; // deleted meanwhile
 
@@ -39,7 +60,7 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
     event.preventDefault();
     setSaving(true);
     const body = { ...form, columnId: Number(form.columnId) };
-    if (isAdmin) body.onboardedBy = Number(form.onboardedBy);
+    if (isAdmin) body.onboardedBy = form.onboardedBy ? Number(form.onboardedBy) : null;
     else delete body.onboardedBy;
     const ok = project
       ? await run("/projects", "PATCH", { projectId: project.id, ...body })
@@ -59,7 +80,7 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
         <button type="button" onClick={onClose} className="btn-secondary btn-compact">
           {project ? "Close" : "Cancel"}
         </button>
-        <button type="submit" form="expense-project-form" disabled={saving || !form.name.trim()} className="btn-primary btn-compact">
+        <button type="submit" form="expense-project-form" disabled={saving || !form.name.trim() || tokenOverTotal || totalBelowLogged} className="btn-primary btn-compact">
           {saving ? "Saving…" : project ? "Save changes" : "Add project"}
         </button>
       </div>
@@ -73,7 +94,7 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
       subtitle={
         project ? (
           <span className="inline-flex flex-wrap items-center gap-2">
-            Onboarded by {project.onboardedByName ?? "—"} <PayStatusBadge project={project} />
+            Onboarded by {project.onboardedBy == null ? "Unassigned" : (project.onboardedByName ?? "—")} <PayStatusBadge project={project} />
           </span>
         ) : null
       }
@@ -86,24 +107,14 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
       <div className={project ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]" : ""}>
         {/* A size container: fields sit 2–4 to a row when there is room (new project), fewer in the narrower edit column. */}
         <form id="expense-project-form" onSubmit={submit} className="@container space-y-3">
-          <div className="grid gap-3 @min-[500px]:grid-cols-2">
-            <label className="field">
-              Project name
-              <input required autoFocus={!project} maxLength={80} value={form.name} onChange={set("name")} placeholder="e.g. Website revamp" />
-            </label>
-            <label className="field">
-              Client
-              <input maxLength={80} value={form.clientName} onChange={set("clientName")} placeholder="Client or company name" />
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-3 @min-[640px]:grid-cols-4">
-            <label className="field">
-              Project amount (₹)
+          <label className="field">
+            Project name
+            <input required autoFocus={!project} maxLength={80} value={form.name} onChange={set("name")} placeholder="e.g. Website revamp" />
+          </label>
+          <div className="grid grid-cols-2 gap-3 @min-[640px]:grid-cols-3">
+            <label className="field col-span-2 @min-[640px]:col-span-1">
+              Total amount (₹)
               <input type="number" min="0" step="0.01" inputMode="decimal" value={form.dealValue} onChange={set("dealValue")} placeholder="Total client pays" />
-            </label>
-            <label className="field">
-              Budget (₹)
-              <input type="number" min="0" step="0.01" inputMode="decimal" value={form.budget} onChange={set("budget")} placeholder="Optional" />
             </label>
             <label className="field">
               Start date
@@ -114,6 +125,11 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
               <input type="date" min={form.startDate || undefined} value={form.deadline} onChange={set("deadline")} />
             </label>
           </div>
+          {totalBelowLogged && (
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[12.5px] font-medium text-red-700 ring-1 ring-red-200">
+              Total amount can&apos;t be less than the {formatINR(logged)} already received for this project.
+            </p>
+          )}
           <div className={`grid gap-3 ${isAdmin ? "grid-cols-2" : ""}`}>
             <label className="field">
               Stage
@@ -129,6 +145,7 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
               <label className="field">
                 Onboarded by
                 <select value={form.onboardedBy} onChange={set("onboardedBy")}>
+                  <option value="">Unassigned</option>
                   {members.map((m) => (
                     <option key={m.userId} value={m.userId}>
                       {m.name}
@@ -143,35 +160,38 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
           {!project && (
             <div className="rounded-xl border border-line bg-[#fafcfb] px-3 py-2.5">
               <label className="flex cursor-pointer items-center gap-2.5 text-[14px] font-medium text-ink/85">
-                <input type="checkbox" checked={hasToken} onChange={(e) => setHasToken(e.target.checked)} className="h-4 w-4 accent-[#1b7a40]" />
+                <input type="checkbox" checked={hasToken} onChange={(e) => toggleToken(e.target.checked)} className="h-4 w-4 accent-[#1b7a40]" />
                 Client paid a token?
                 {hasToken && !isAdmin && <span className="text-[12px] font-normal text-muted">(an admin verifies it)</span>}
               </label>
               {hasToken && (
-                <div className="mt-2.5 grid grid-cols-2 gap-3 @min-[640px]:grid-cols-4">
+                <div className="mt-2.5 grid grid-cols-2 gap-3 @min-[640px]:grid-cols-3">
                   <label className="field">
                     Token (₹)
-                    <input type="number" required min="0.01" step="0.01" inputMode="decimal" value={token.tokenAmount} onChange={setTok("tokenAmount")} />
+                    <input type="number" required min="0.01" step="0.01" inputMode="decimal" value={token.tokenAmount} onChange={setTok("tokenAmount")} aria-invalid={tokenOverTotal} className={tokenOverTotal ? "border-red-400! focus:ring-red-200!" : ""} />
                   </label>
                   <label className="field">
                     Date received
                     <input type="date" required value={token.tokenDate} onChange={setTok("tokenDate")} />
                   </label>
-                  <label className="field">
-                    Mode
-                    <select value={token.tokenMode} onChange={setTok("tokenMode")}>
-                      {PAYMENT_MODES.map((m) => (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
+                  <label className="field col-span-2 @min-[640px]:col-span-1">
+                    Received by
+                    <select value={token.tokenReceivedBy} onChange={setTok("tokenReceivedBy")}>
+                      <option value="">Not set</option>
+                      {members.map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.name}
+                          {m.userId === currentUser.id ? " (you)" : ""}
                         </option>
                       ))}
                     </select>
                   </label>
-                  <label className="field">
-                    Reference
-                    <input maxLength={80} value={token.tokenReference} onChange={setTok("tokenReference")} placeholder="UTR / cheque" />
-                  </label>
                 </div>
+              )}
+              {tokenOverTotal && (
+                <p role="alert" className="mt-2 text-[12.5px] font-medium text-red-700">
+                  Token can&apos;t be more than the total amount ({formatINR(total)}).
+                </p>
               )}
             </div>
           )}
@@ -200,7 +220,7 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
               </p>
             )}
             <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-              <Figure label="Project amount" value={formatINR(project.dealValue)} />
+              <Figure label="Total amount" value={formatINR(project.dealValue)} />
               <Figure label="Received" value={formatINR(project.received)} tone="text-emerald-700" />
               <Figure label="To collect" value={formatINR(project.toCollect)} tone="text-blue-700" />
               <Figure label="Spent" value={formatINR(project.spent)} />
@@ -251,9 +271,11 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
                   </button>
                 )
               ) : (
-                <button type="button" onClick={() => newExpense(project.id)} className="btn-primary btn-compact ml-auto">
-                  <Plus size={15} /> Add expense
-                </button>
+                isAdmin && (
+                  <button type="button" onClick={() => newExpense(project.id)} className="btn-primary btn-compact ml-auto">
+                    <Plus size={15} /> Add expense
+                  </button>
+                )
               )}
             </div>
 
@@ -282,6 +304,7 @@ export default function ExpenseProjectModal({ ctx, projectId = null, columnId = 
                             </p>
                             <p className="mt-0.5 truncate text-[12px] text-muted">
                               {formatDay(x.paymentDate)} · {labelOf(PAYMENT_MODES, x.mode)}
+                              {x.receivedByName ? ` · to ${x.receivedByName}` : ""}
                               {x.reference ? ` · ${x.reference}` : ""}
                             </p>
                           </div>

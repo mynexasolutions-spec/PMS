@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, ShieldCheck, FolderKanban, Calendar, Menu } from "lucide-react";
+import { LayoutGrid, FolderKanban, Calendar, Menu } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const { myPendingActionsCount, projects, setSidebarOpen } = useApp();
+  const { projects, setSidebarOpen } = useApp();
 
   const normalProjectsCount = projects.filter((p) => !p.isVaultOnly).length;
 
   const nav = [
     { label: "Overview", icon: LayoutGrid, href: "/" },
-    { label: "Tasks", icon: ShieldCheck, href: "/tasks", badge: myPendingActionsCount },
     { label: "Projects", icon: FolderKanban, href: "/projects", badge: normalProjectsCount },
     { label: "Calendar", icon: Calendar, href: "/calendar" },
   ];

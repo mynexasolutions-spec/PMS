@@ -40,6 +40,8 @@ export async function POST(request, { params }) {
   const existing = expenseId ? getExpense(ctx.folderId, expenseId) : null;
   if (expenseId && (!existing || !projectFor(ctx, existing.projectId))) return fail("Expense not found.", 404);
   if (existing && !canChange(ctx, existing)) return fail("Only a folder admin can change a reviewed expense.", 403);
+  // Only folder admins add expenses.
+  if (!existing && !ctx.isAdmin) return fail("Only a folder admin can add expenses.", 403);
 
   const project = projectFor(ctx, field("projectId") ?? existing?.projectId);
   if (!project) return fail("Choose one of your projects.", 404);

@@ -1,5 +1,5 @@
 import { PAYMENT_MODES, cancelProject, createPayment, createProject, deleteProject, folderRole, getColumn, getProject, moveProject, reopenProject, updateProject } from "@/lib/db/expenses";
-import { cleanText, folderJson, isDate, loadFolder, notifyFolderAdmins, parseAmount, rupees } from "@/lib/expenseApi";
+import { cleanText, folderJson, isDate, loadFolder, notifyFolderAdmins, parseAmount, rupees, totalBelowPaymentsError } from "@/lib/expenseApi";
 import { fail, readJson } from "@/lib/http";
 import { removeFile } from "@/lib/uploads";
 
@@ -37,8 +37,12 @@ function readFields(body, ctx, creating) {
     if (!getColumn(ctx.folderId, Number(body.columnId))) return { error: "Column not found." };
     patch.columnId = Number(body.columnId);
   }
-  // Only admins choose who onboarded a project; a member's projects are always their own.
+  // Only admins choose who onboarded a project (or leave it unassigned); a member's projects are always their own.
   if (body.onboardedBy !== undefined && ctx.isAdmin) {
+    if (body.onboardedBy === null || body.onboardedBy === "") {
+      patch.onboardedBy = null;
+      return { patch };
+    }
     const userId = Number(body.onboardedBy);
     if (!folderRole(ctx.folderId, userId)) return { error: "Choose a member of this folder." };
     patch.onboardedBy = userId;
@@ -59,8 +63,16 @@ export async function POST(request, { params }) {
   const tokenAmount = parseAmount(body.tokenAmount);
   if (Number.isNaN(tokenAmount)) return fail("Enter a valid token amount.");
   if (tokenAmount && !isDate(body.tokenDate)) return fail("Enter the date the token was received.");
+  if (tokenAmount && patch.dealValue > 0 && tokenAmount > patch.dealValue) {
+    return fail(`Token can't be more than the total amount (${rupees(patch.dealValue)}).`);
+  }
+  let tokenReceivedBy;
+  if (tokenAmount && body.tokenReceivedBy !== undefined) {
+    tokenReceivedBy = body.tokenReceivedBy ? Number(body.tokenReceivedBy) : null;
+    if (tokenReceivedBy && !folderRole(ctx.folderId, tokenReceivedBy)) return fail("Choose a member of this folder as the token receiver.");
+  }
 
-  const onboardedBy = patch.onboardedBy ?? ctx.user.id;
+  const onboardedBy = patch.onboardedBy !== undefined ? patch.onboardedBy : ctx.user.id;
   const projectId = createProject(ctx.folderId, { ...patch, onboardedBy, createdBy: ctx.user.id });
   if (tokenAmount) {
     createPayment({
@@ -70,6 +82,7 @@ export async function POST(request, { params }) {
       type: "token",
       mode: PAYMENT_MODES.includes(body.tokenMode) ? body.tokenMode : "bank",
       reference: cleanText(body.tokenReference, 80) ?? null,
+      receivedBy: tokenReceivedBy,
       status: ctx.isAdmin ? "verified" : "pending",
       createdBy: ctx.user.id,
     });
@@ -112,6 +125,10 @@ export async function PATCH(request, { params }) {
 
   const { patch, error } = readFields(body, { ...ctx, current: project }, false);
   if (error) return fail(error);
+  if (patch.dealValue !== undefined) {
+    const below = totalBelowPaymentsError(project.id, patch.dealValue);
+    if (below) return fail(below);
+  }
   updateProject(ctx.folderId, project.id, patch);
   return folderJson(ctx.folderId, ctx.user.id);
 }

@@ -49,7 +49,7 @@ export default function ExpenseSummaryTab({ ctx }) {
   const byMember = useMemo(() => {
     const rows = new Map();
     for (const p of view.projects) {
-      const row = rows.get(p.onboardedBy) ?? { id: p.onboardedBy, name: p.onboardedByName ?? "—", projects: 0, amount: 0, received: 0, toCollect: 0, spent: 0 };
+      const row = rows.get(p.onboardedBy) ?? { id: p.onboardedBy, name: p.onboardedBy == null ? "Unassigned" : (p.onboardedByName ?? "—"), projects: 0, amount: 0, received: 0, toCollect: 0, spent: 0 };
       row.projects += 1;
       row.amount += p.cancelledAt ? 0 : p.dealValue;
       row.received += p.received;
@@ -160,9 +160,8 @@ export default function ExpenseSummaryTab({ ctx }) {
                   <tr key={p.id} onClick={() => openProject(p.id)} className="cursor-pointer transition hover:bg-[#f6faf7]">
                     <td className="max-w-[220px] px-4 py-3">
                       <p className="truncate font-semibold">{p.name}</p>
-                      {p.clientName && <p className="truncate text-[12px] text-muted">{p.clientName}</p>}
                     </td>
-                    {isAdmin && <td className="max-w-[160px] truncate px-4 py-3">{p.onboardedByName}</td>}
+                    {isAdmin && <td className="max-w-[160px] truncate px-4 py-3">{p.onboardedBy == null ? "Unassigned" : p.onboardedByName}</td>}
                     <td className="px-4 py-3">
                       <PayStatusBadge project={p} />
                     </td>

@@ -56,7 +56,7 @@ export default function ExpenseCalendar({ ctx }) {
     (p) =>
       (memberValue === "all" || String(p.onboardedBy) === memberValue) &&
       (stageValue === "all" || String(columnOf(p)?.id) === stageValue) &&
-      (!q || [p.name, p.clientName, p.details, p.onboardedByName].some((text) => text?.toLowerCase().includes(q))),
+      (!q || [p.name, p.details, p.onboardedByName].some((text) => text?.toLowerCase().includes(q))),
   );
   const projectById = new Map(projects.map((p) => [p.id, p]));
 
@@ -126,7 +126,7 @@ export default function ExpenseCalendar({ ctx }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, clients…"
+            placeholder="Search projects…"
             className="h-[44px] w-full rounded-xl border border-line bg-white pl-9 pr-3 text-[14px] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
           />
         </label>
@@ -381,9 +381,13 @@ function AgendaRow({ event, column, today, onOpen }) {
         </div>
         <p className={`mt-1 truncate text-[14px] font-semibold ${p.cancelledAt ? "line-through opacity-60" : ""}`}>{event.kind === "expense" ? event.title : p.name}</p>
         <p className="truncate text-[12px] text-muted">
-          {event.kind === "expense" ? p.name : p.clientName || "—"}
-          {event.kind === "start" && p.deadline ? ` · due ${formatDay(p.deadline)}` : ""}
-          {event.kind === "deadline" && p.startDate ? ` · started ${formatDay(p.startDate)}` : ""}
+          {event.kind === "expense"
+            ? p.name
+            : event.kind === "start" && p.deadline
+              ? `Due ${formatDay(p.deadline)}`
+              : event.kind === "deadline" && p.startDate
+                ? `Started ${formatDay(p.startDate)}`
+                : "—"}
         </p>
         {(event.kind === "start" || event.kind === "deadline") && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">

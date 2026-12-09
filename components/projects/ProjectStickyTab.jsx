@@ -78,7 +78,15 @@ function isSameCalendarDay(noteDateStr, targetYMD) {
 
 const PREVIEW_LIMIT = 130;
 
-export default function ProjectStickyTab({ project }) {
+/**
+ * A shared sticky-note pinboard. Pass `project` for a project's board, or `expenseFolder` ({ id, name })
+ * plus `isAdmin` for an expense folder's board.
+ */
+export default function ProjectStickyTab({ project, expenseFolder = null, isAdmin = false }) {
+  const board = expenseFolder ?? project;
+  const scopeQuery = expenseFolder ? `expenseFolderId=${expenseFolder.id}` : `projectId=${project.id}`;
+  const scopeBody = expenseFolder ? { expenseFolderId: expenseFolder.id } : { projectId: project.id };
+  const teamLabel = expenseFolder ? "folder" : "project";
   const { currentUser, notify, confirmDialog } = useApp();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -97,15 +105,16 @@ export default function ProjectStickyTab({ project }) {
   const [newCategory, setNewCategory] = useState("work");
   const [submitting, setSubmitting] = useState(false);
 
-  const isProjAdmin =
-    project?.isProjectAdmin ||
+  const isProjAdmin = expenseFolder
+    ? isAdmin
+    : project?.isProjectAdmin ||
     project?.createdBy === currentUser?.id ||
     (project?.members || []).some((m) => m.userId === currentUser?.id && m.role === "admin");
 
   // Fetch project sticky notes
   async function fetchNotes() {
     setLoading(true);
-    const { ok, data } = await request(`/api/sticky?projectId=${project.id}`);
+    const { ok, data } = await request(`/api/sticky?${scopeQuery}`);
     setLoading(false);
     if (ok && Array.isArray(data?.notes)) {
       setNotes(data.notes);
@@ -114,7 +123,7 @@ export default function ProjectStickyTab({ project }) {
 
   useEffect(() => {
     fetchNotes();
-  }, [project.id]);
+  }, [scopeQuery]);
 
   // Handle create
   async function handleCreate(e) {
@@ -127,7 +136,7 @@ export default function ProjectStickyTab({ project }) {
       content,
       color: newColor,
       category: newCategory === "all" ? "work" : newCategory,
-      projectId: project.id,
+      ...scopeBody,
     });
     setSubmitting(false);
 
@@ -139,7 +148,7 @@ export default function ProjectStickyTab({ project }) {
     setNotes((prev) => [data.note, ...prev]);
     setNewContent("");
     setIsCreating(false);
-    notify("Sticky note pinned to project! 📌");
+    notify(`Sticky note pinned to ${teamLabel}! 📌`);
   }
 
   // Handle pin toggle
@@ -237,7 +246,7 @@ export default function ProjectStickyTab({ project }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-[18px] text-ink">{project.name} Pinboard</h3>
+              <h3 className="font-bold text-[18px] text-ink">{board.name} Pinboard</h3>
               <span className="rounded-full bg-amber-100 text-amber-800 font-bold px-2 py-0.5 text-[11px]">
                 {filteredNotes.length} of {notes.length} note{notes.length === 1 ? "" : "s"}
               </span>
@@ -404,9 +413,9 @@ export default function ProjectStickyTab({ project }) {
             className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-line animate-in fade-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-bold text-[17px] text-ink mb-1">Pin Note to {project.name}</h3>
+            <h3 className="font-bold text-[17px] text-ink mb-1">Pin Note to {board.name}</h3>
             <p className="text-[12.5px] text-muted mb-3">
-              Everyone in this project team will be able to see and read this note.
+              Everyone in this {teamLabel} team will be able to see and read this note.
             </p>
 
             <form onSubmit={handleCreate} className="space-y-3.5">
@@ -484,7 +493,7 @@ export default function ProjectStickyTab({ project }) {
       {/* ---------------- 3. STICKY NOTES PINBOARD GRID ---------------- */}
       {loading ? (
         <div className="panel p-12 text-center text-muted text-[13.5px]">
-          <p className="animate-pulse">Loading project pinboard...</p>
+          <p className="animate-pulse">Loading {teamLabel} pinboard...</p>
         </div>
       ) : notes.length === 0 ? (
         <div className="panel p-12 text-center text-muted">
@@ -493,7 +502,7 @@ export default function ProjectStickyTab({ project }) {
           </div>
           <h4 className="font-bold text-[16px] text-ink">No Sticky Notes Pinned Yet</h4>
           <p className="text-[13px] text-muted max-w-sm mx-auto mt-1">
-            Pin important project notices, credentials links, or staging reminders for the team.
+            Pin important {teamLabel} notices, credentials links, or staging reminders for the team.
           </p>
           <button
             type="button"

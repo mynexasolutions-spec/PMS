@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileCode2,
   FlaskConical,
+  FolderOpen,
   GitBranch,
   Globe,
   Info,
@@ -31,6 +32,7 @@ import { request } from "@/lib/api";
 import DetailsTab from "./DetailsTab";
 import ProjectCalendarTab from "./ProjectCalendarTab";
 import ProjectChatTab from "./ProjectChatTab";
+import ProjectDocumentsTab from "./ProjectDocumentsTab";
 import ProjectStickyTab from "./ProjectStickyTab";
 import ProjectTeamTab from "./ProjectTeamTab";
 import VaultSection from "./VaultSection";
@@ -40,6 +42,7 @@ const CORE_TABS = [
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "chat", label: "Team Chat", icon: MessageSquare },
   { id: "sticky", label: "Sticky Notes", icon: StickyNote },
+  { id: "documents", label: "Documents", icon: FolderOpen },
   { id: "vault", label: "Project Storage Vault", icon: KeyRound },
 ];
 
@@ -570,6 +573,7 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
         )}
         {tab === "calendar" && <ProjectCalendarTab project={project} />}
         {tab === "sticky" && <ProjectStickyTab project={project} />}
+        {tab === "documents" && <ProjectDocumentsTab project={project} />}
         {tab === "team" && <ProjectTeamTab project={project} canManage={canManage} />}
         {tab === "details" && <DetailsTab project={project} canEdit={canManage} />}
         {tab === "vault" && <VaultSection key="vault" project={project} canOpen={canVault} />}

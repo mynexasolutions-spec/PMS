@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarClock, CalendarDays, ChevronDown, Ellipsis, Hourglass, ListChecks, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CalendarClock, CalendarDays, Ellipsis, Hourglass, ListChecks, Pencil, Plus, Receipt, Search, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
 import Dropdown from "@/components/ui/Dropdown";
 import { useCloseOnOutsideClick } from "@/components/ui/useCloseOnOutsideClick";
 import { ActivityList, ActivityProgress } from "./ExpenseActivities";
 import { formatDay, formatINR } from "./format";
-import { Bar, ColorSwatches, PayStatusBadge } from "./ui";
+import { Bar, ColorSwatches, PayStatusBadge, StatusBadge } from "./ui";
 
 const PAYMENT_FILTERS = [
   { value: "all", label: "All" },
@@ -27,7 +27,8 @@ const PAYMENT_FILTERS = [
 export function onboarderOptions(view) {
   const people = new Map(view.members.filter((m) => m.status === "accepted").map((m) => [m.userId, m.name]));
   for (const p of view.projects) if (p.onboardedBy != null && !people.has(p.onboardedBy)) people.set(p.onboardedBy, p.onboardedByName ?? "Former member");
-  return [{ value: "all", label: "Everyone" }, ...[...people].map(([id, name]) => ({ value: String(id), label: name }))];
+  const unassigned = view.projects.some((p) => p.onboardedBy == null) ? [{ value: "null", label: "Unassigned" }] : []; // matches String(null)
+  return [{ value: "all", label: "Everyone" }, ...[...people].map(([id, name]) => ({ value: String(id), label: name })), ...unassigned];
 }
 
 /** The folder's board: one column per stage (set up by admins), one card per onboarded project. */
@@ -48,7 +49,7 @@ export default function ExpenseKanban({ ctx }) {
     (p) =>
       (memberValue === "all" || String(p.onboardedBy) === memberValue) &&
       (payment === "all" || (payment === "due" ? p.toCollect > 0 : p.paymentStatus === payment)) &&
-      (!q || [p.name, p.clientName, p.details, p.onboardedByName].some((text) => text?.toLowerCase().includes(q))),
+      (!q || [p.name, p.details, p.onboardedByName].some((text) => text?.toLowerCase().includes(q))),
   );
 
   // Cards whose column was deleted (should not happen) fall into the first column.
@@ -76,7 +77,7 @@ export default function ExpenseKanban({ ctx }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, clients…"
+            placeholder="Search projects…"
             className="h-[44px] w-full rounded-xl border border-line bg-white pl-9 pr-3 text-[14px] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
           />
         </label>
@@ -183,9 +184,9 @@ function Column({ ctx, column, projects, isFirst, isLast, dragging, onDragStart,
       ) : (
         <div className="flex items-center gap-2 px-3.5 pb-2 pt-3">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: column.color }} />
-          <h3 className="truncate text-[14.5px] font-bold">{column.name}</h3>
+          <h3 className="min-w-0 wrap-anywhere text-[14.5px] font-bold leading-snug">{column.name}</h3>
           <span className="grid h-[20px] min-w-[20px] place-items-center rounded-full bg-white px-1.5 text-[11.5px] font-semibold text-ink/70 ring-1 ring-line">{projects.length}</span>
-          <span className="ml-auto truncate text-[12px] font-semibold text-muted">{formatINR(total)}</span>
+          <span className="ml-auto shrink-0 whitespace-nowrap text-[12px] font-semibold text-muted">{formatINR(total)}</span>
           {isAdmin && (
             <div className="relative">
               <button type="button" className="dots-btn" aria-expanded={menu} aria-label="Column options" onClick={(e) => (e.stopPropagation(), setMenu((v) => !v))}>
@@ -286,7 +287,7 @@ function DateChip({ icon: Icon, label, value, min, max, tone = "", note = "", on
         }`}
       >
         <Icon size={12} className="shrink-0" />
-        <span className="truncate">{value ? formatDay(value) : `Set ${label.toLowerCase()}`}</span>
+        <span className="wrap-anywhere text-left">{value ? formatDay(value) : `Set ${label.toLowerCase()}`}</span>
         {note && <span className="shrink-0 font-bold">· {note}</span>}
       </button>
       <input
@@ -304,8 +305,16 @@ function DateChip({ icon: Icon, label, value, min, max, tone = "", note = "", on
   );
 }
 
+/** The card's border: green once the full amount is received, red while any payment is still due. */
+function paymentTone(project) {
+  if (project.cancelledAt || !(project.dealValue > 0)) return "border-line hover:border-brand-300";
+  if (project.toCollect <= 0) return "border-emerald-300 border-l-4 border-l-emerald-500 hover:border-emerald-400";
+  return "border-red-300 border-l-4 border-l-red-500 hover:border-red-400";
+}
+
 function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, onDragStart, onDragEnd, onDropBefore }) {
-  const [activitiesOpen, setActivitiesOpen] = useState(false);
+  // Activities, payments or expenses: hidden until picked from the footer's dots menu.
+  const [section, setSection] = useState(null);
   // While typing a new activity the card must not be draggable (text selection would start a card drag).
   const [typing, setTyping] = useState(false);
   // A cancelled deal has no deadline pressure.
@@ -323,14 +332,13 @@ function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, 
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDropBefore}
       onClick={onOpen}
-      className={`@container cursor-pointer rounded-xl border border-line p-3 shadow-[0_1px_3px_rgba(16,60,35,0.06)] transition hover:border-brand-300 hover:shadow-md active:cursor-grabbing ${
+      className={`@container cursor-pointer rounded-xl border p-3 shadow-[0_1px_3px_rgba(16,60,35,0.06)] transition hover:shadow-md active:cursor-grabbing ${paymentTone(project)} ${
         project.cancelledAt ? "bg-[#fbf7f7] opacity-80" : "bg-white"
       }`}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h4 className="truncate text-[14.5px] font-bold">{project.name}</h4>
-          {project.clientName && <p className="truncate text-[12.5px] text-muted">{project.clientName}</p>}
+          <h4 className="wrap-anywhere text-[14.5px] font-bold leading-snug">{project.name}</h4>
         </div>
         {project.pendingCount + project.paymentPendingCount > 0 && (
           <span
@@ -345,7 +353,7 @@ function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, 
       {project.details?.trim() && (
         <p
           title={project.details}
-          className="mt-1.5 line-clamp-3 whitespace-pre-line break-words rounded-lg bg-[#f6faf7] px-2 py-1.5 text-[12px] leading-snug text-ink/75 ring-1 ring-line/60"
+          className="mt-1.5 whitespace-pre-line wrap-anywhere rounded-lg bg-[#f6faf7] px-2 py-1.5 text-[12px] leading-snug text-ink/75 ring-1 ring-line/60"
         >
           {project.details.trim()}
         </p>
@@ -357,11 +365,12 @@ function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, 
 
       {showsReceived && (
         <div className="mt-2.5">
-          <div className="mb-1 flex justify-between gap-2 text-[11.5px]">
-            <span className="truncate text-muted">
-              Received <strong className="text-ink">{formatINR(project.paidTotal)}</strong> / {formatINR(project.dealValue)}
+          <div className="mb-1 flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11.5px]">
+            <span className="min-w-0 text-muted">
+              Received <strong className="whitespace-nowrap text-ink">{formatINR(project.paidTotal)}</strong> /{" "}
+              <span className="whitespace-nowrap">{formatINR(project.dealValue)}</span>
             </span>
-            {project.toCollect > 0 && <span className="shrink-0 font-bold text-blue-700">{formatINR(project.toCollect)} due</span>}
+            {project.toCollect > 0 && <span className="whitespace-nowrap font-bold text-blue-700">{formatINR(project.toCollect)} due</span>}
           </div>
           <Bar value={project.paidTotal} max={project.dealValue} color="#2b5fd6" />
         </div>
@@ -371,21 +380,21 @@ function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, 
       <div className={`mt-2.5 grid gap-1.5 text-[11px] ${showsReceived ? "grid-cols-2 @min-[250px]:grid-cols-3" : "grid-cols-3"}`}>
         <div className={showsReceived ? "hidden @min-[250px]:block" : ""}>
           <p className="font-semibold uppercase tracking-wide text-muted">Amount</p>
-          <p className="truncate text-[13px] font-bold">{formatINR(project.dealValue)}</p>
+          <p className="wrap-anywhere text-[13px] font-bold">{formatINR(project.dealValue)}</p>
         </div>
         <div>
           <p className="font-semibold uppercase tracking-wide text-muted">Spent</p>
-          <p className={`truncate text-[13px] font-bold ${overBudget ? "text-red-600" : ""}`}>{formatINR(project.spent)}</p>
+          <p className={`wrap-anywhere text-[13px] font-bold ${overBudget ? "text-red-600" : ""}`}>{formatINR(project.spent)}</p>
         </div>
         <div title="Received minus approved spend">
           <p className="font-semibold uppercase tracking-wide text-muted">In hand</p>
-          <p className={`truncate text-[13px] font-bold ${project.cashProfit < 0 ? "text-red-600" : "text-brand-800"}`}>{formatINR(project.cashProfit)}</p>
+          <p className={`wrap-anywhere text-[13px] font-bold ${project.cashProfit < 0 ? "text-red-600" : "text-brand-800"}`}>{formatINR(project.cashProfit)}</p>
         </div>
       </div>
 
       {project.budget > 0 && (
         <div className="mt-2.5">
-          <div className="mb-1 flex justify-between text-[11px] text-muted">
+          <div className="mb-1 flex flex-wrap justify-between gap-x-2 text-[11px] text-muted">
             <span>Budget used</span>
             <span className={overBudget ? "font-semibold text-red-600" : ""}>{Math.round((project.spent / project.budget) * 100)}% of {formatINR(project.budget)}</span>
           </div>
@@ -406,46 +415,34 @@ function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, 
         />
       </div>
 
-      {/* Activities: the project's work items as sub-cards, opened in place. */}
-      <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
-        {project.activityCount > 0 ? (
-          <button
-            type="button"
-            onClick={() => setActivitiesOpen((v) => !v)}
-            aria-expanded={activitiesOpen}
-            className="flex w-full items-center gap-2 rounded-lg bg-[#f4f8f5] px-2 py-1.5 text-left text-[12px] font-semibold text-ink/75 ring-1 ring-line/70 transition hover:bg-[#eaf4ed]"
-          >
-            <ListChecks size={14} className="shrink-0 text-brand-700" />
-            <span className="shrink-0">Activities</span>
-            <ActivityProgress done={project.activityDone} total={project.activityCount} />
-            <ChevronDown size={14} className={`shrink-0 transition ${activitiesOpen ? "rotate-180" : ""}`} />
-          </button>
-        ) : (
-          !activitiesOpen && (
-            <button
-              type="button"
-              onClick={() => setActivitiesOpen(true)}
-              className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] font-semibold text-brand-700 transition hover:bg-[#eaf4ed]"
-            >
-              <Plus size={13} /> Add activities
-            </button>
-          )
-        )}
-        {activitiesOpen && (
-          <div className="mt-1.5 rounded-lg bg-[#f7faf8] p-1.5 ring-1 ring-line/60">
-            <ActivityList ctx={ctx} project={project} dense onEditingChange={setTyping} />
-          </div>
-        )}
-      </div>
+      {section && (
+        <CardSection
+          ctx={ctx}
+          project={project}
+          section={section}
+          onTypingChange={setTyping}
+          onClose={() => {
+            setSection(null);
+            setTyping(false);
+          }}
+        />
+      )}
 
-      {(showOwner || onDelete) && (
-        <div className="mt-2.5 flex items-center gap-1.5 border-t border-line/70 pt-2 text-[12px] text-muted">
+      <div className="mt-2.5 flex items-center gap-1.5 border-t border-line/70 pt-2 text-[12px] text-muted">
           {showOwner && project.onboardedByName && (
             <>
-              <Avatar name={project.onboardedByName} id={project.onboardedBy} size={20} />
-              <span className="min-w-0 flex-1 truncate">Onboarded by {project.onboardedByName}</span>
+              <Avatar name={project.onboardedByName} id={project.onboardedBy} size={20} className="shrink-0" />
+              <span className="min-w-0 flex-1 wrap-anywhere leading-snug">Onboarded by {project.onboardedByName}</span>
             </>
           )}
+          <SectionMenu
+            project={project}
+            section={section}
+            onPick={(value) => {
+              setSection(value);
+              setTyping(false);
+            }}
+          />
           {onDelete && (
             <button
               type="button"
@@ -455,14 +452,157 @@ function Card({ ctx, project, showOwner, today, onOpen, onDateChange, onDelete, 
               }}
               title="Delete project"
               aria-label={`Delete ${project.name}`}
-              className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink/45 transition hover:bg-red-50 hover:text-red-600"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink/45 transition hover:bg-red-50 hover:text-red-600"
             >
               <Trash2 size={15} />
             </button>
           )}
+      </div>
+    </article>
+  );
+}
+
+const CARD_SECTIONS = [
+  { value: "activities", label: "Activities", icon: ListChecks, color: "#2e9e4f" },
+  { value: "payments", label: "Payments", icon: Banknote, color: "#2b5fd6" },
+  { value: "expenses", label: "Expenses", icon: Receipt, color: "#dc2626" },
+];
+
+const sectionCount = (project, value) =>
+  value === "activities" ? `${project.activityDone ?? 0}/${project.activityCount ?? 0}` : String((value === "payments" ? project.paymentCount : project.expenseCount) ?? 0);
+
+/** The card footer's three coloured dots: opens a menu to show the project's activities, payments or expenses. */
+function SectionMenu({ project, section, onPick }) {
+  const [menu, setMenu] = useState(false);
+  useCloseOnOutsideClick(menu, () => setMenu(false));
+  return (
+    <div className="relative ml-auto" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        aria-expanded={menu}
+        aria-label="Show activities, payments or expenses"
+        title="Activities, payments, expenses"
+        onClick={(e) => (e.stopPropagation(), setMenu((v) => !v))}
+        className={`flex h-7 items-center gap-[3px] rounded-md px-1.5 transition hover:bg-[#eef6f0] ${menu ? "bg-[#eef6f0]" : ""}`}
+      >
+        {CARD_SECTIONS.map((s) => (
+          <span key={s.value} className="h-[7px] w-[7px] rounded-full" style={{ background: s.color }} />
+        ))}
+      </button>
+      {menu && (
+        // Opens upwards: the footer sits at the bottom of the card.
+        <div className="menu-popover" style={{ top: "auto", bottom: "100%", marginTop: 0, marginBottom: 6 }}>
+          {CARD_SECTIONS.map(({ value, label, icon: ItemIcon, color }) => (
+            <button key={value} type="button" onClick={() => (setMenu(false), onPick(value))} className={value === section ? "bg-[#eef6f0] font-semibold" : ""}>
+              <ItemIcon size={16} style={{ color }} />
+              <span className="flex-1">{label}</span>
+              <span className="text-[12.5px] font-semibold text-muted">{sectionCount(project, value)}</span>
+            </button>
+          ))}
         </div>
       )}
-    </article>
+    </div>
+  );
+}
+
+/** The project's activities, payments or expenses, shown in place on the card until closed. */
+function CardSection({ ctx, project, section, onTypingChange, onClose }) {
+  const { view, isAdmin, newPayment, openPayment, newExpense, openExpense } = ctx;
+  const payments = section === "payments" ? view.payments.filter((x) => x.projectId === project.id) : [];
+  const expenses = section === "expenses" ? view.expenses.filter((e) => e.projectId === project.id) : [];
+  const current = CARD_SECTIONS.find((s) => s.value === section);
+  const Icon = current.icon;
+
+  const listClass = "custom-scrollbar max-h-[220px] divide-y divide-line/70 overflow-y-auto rounded-md bg-white ring-1 ring-line/60";
+  const rowClass = "flex w-full items-start gap-2 px-2 py-1.5 text-left transition hover:bg-[#f2f8f4]";
+  const addClass = "mt-1.5 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] font-semibold text-brand-700 transition hover:bg-[#eaf4ed]";
+
+  return (
+    <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2 rounded-t-lg bg-[#f4f8f5] px-2 py-1.5 text-[12px] font-semibold text-ink/75 ring-1 ring-line/70">
+        <Icon size={14} className="shrink-0" style={{ color: current.color }} />
+        <span className="shrink-0">{current.label}</span>
+        {section === "activities" ? (
+          <ActivityProgress done={project.activityDone} total={project.activityCount} />
+        ) : (
+          <span className="ml-auto whitespace-nowrap font-bold text-ink/80">
+            {sectionCount(project, section)} · {formatINR(section === "payments" ? project.paidTotal : project.spent)}
+          </span>
+        )}
+        <button type="button" onClick={onClose} aria-label={`Hide ${current.label.toLowerCase()}`} className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink/50 transition hover:bg-white hover:text-ink">
+          <X size={13} />
+        </button>
+      </div>
+
+      {(
+        <div className="rounded-b-lg bg-[#f7faf8] p-1.5 ring-1 ring-line/60">
+          {section === "activities" && <ActivityList ctx={ctx} project={project} dense onEditingChange={onTypingChange} />}
+
+          {section === "payments" && (
+            <>
+              {payments.length === 0 ? (
+                <p className="px-1 py-1 text-[12px] text-muted">No payments received yet.</p>
+              ) : (
+                <ul className={listClass}>
+                  {payments.map((x) => (
+                    <li key={x.id}>
+                      <button type="button" onClick={() => openPayment(x)} className={rowClass}>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12.5px] font-semibold">{formatINR(x.amount, true)}</p>
+                          <p className="break-words text-[11px] leading-snug text-muted">
+                            {formatDay(x.paymentDate)}
+                            {x.receivedByName ? ` · to ${x.receivedByName}` : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0">
+                          <StatusBadge status={x.status} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!project.cancelledAt && (
+                <button type="button" onClick={() => newPayment(project.id)} className={addClass}>
+                  <Plus size={13} /> Record payment
+                </button>
+              )}
+            </>
+          )}
+
+          {section === "expenses" && (
+            <>
+              {expenses.length === 0 ? (
+                <p className="px-1 py-1 text-[12px] text-muted">No expenses yet.</p>
+              ) : (
+                <ul className={listClass}>
+                  {expenses.map((e) => (
+                    <li key={e.id}>
+                      <button type="button" onClick={() => openExpense(e)} className={rowClass}>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-[12.5px] font-semibold leading-snug">{e.title}</p>
+                          <p className="break-words text-[11px] leading-snug text-muted">
+                            {formatDay(e.expenseDate)} · {formatINR(e.amount, true)}
+                          </p>
+                        </div>
+                        <span className="shrink-0">
+                          <StatusBadge status={e.status} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {isAdmin && (
+                <button type="button" onClick={() => newExpense(project.id)} className={addClass}>
+                  <Plus size={13} /> Add expense
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

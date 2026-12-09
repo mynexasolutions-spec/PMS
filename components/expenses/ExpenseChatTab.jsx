@@ -129,7 +129,7 @@ export default function ExpenseChatTab({ ctx, onUnreadChange }) {
   }
 
   const q = query.trim().toLowerCase();
-  const shown = (chats ?? []).filter((c) => !q || [c.name, c.clientName, c.onboardedByName, c.last?.body].some((t) => t?.toLowerCase().includes(q)));
+  const shown = (chats ?? []).filter((c) => !q || [c.name, c.onboardedByName, c.last?.body].some((t) => t?.toLowerCase().includes(q)));
   const current = chats?.find((c) => c.id === openId) ?? null;
 
   return (

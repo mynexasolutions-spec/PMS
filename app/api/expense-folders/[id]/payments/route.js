@@ -1,7 +1,7 @@
-import { PAYMENT_MODES, PAYMENT_TYPES, createPayment, deletePayment, getPayment, getProject, reviewPayment, setPaymentProof, updatePayment } from "@/lib/db/expenses";
+import { PAYMENT_MODES, PAYMENT_TYPES, createPayment, folderRole, deletePayment, getPayment, getProject, reviewPayment, setPaymentProof, updatePayment } from "@/lib/db/expenses";
 import { getActivity, linkMilestonePayment } from "@/lib/db/expenseActivities";
 import { createNotification } from "@/lib/db/repo";
-import { cleanText, folderJson, isDate, loadFolder, notifyFolderAdmins, parseAmount, rupees, saveUpload } from "@/lib/expenseApi";
+import { cleanText, folderJson, isDate, loadFolder, notifyFolderAdmins, overpaymentError, parseAmount, rupees, saveUpload } from "@/lib/expenseApi";
 import { fail, readJson } from "@/lib/http";
 import { removeFile } from "@/lib/uploads";
 
@@ -48,18 +48,29 @@ export async function POST(request, { params }) {
 
   const amount = parseAmount(field("amount"));
   if (!amount) return fail("Enter an amount greater than zero.");
+  // A rejected payment doesn't count towards the total, so editing one can't overshoot it.
+  if (existing?.status !== "rejected") {
+    const over = overpaymentError(project, amount, existing?.id);
+    if (over) return fail(over);
+  }
   const paymentDate = field("paymentDate");
   if (!isDate(paymentDate)) return fail("Enter a valid date.");
   const type = PAYMENT_TYPES.includes(field("type")) ? field("type") : "installment";
   const mode = PAYMENT_MODES.includes(field("mode")) ? field("mode") : "bank";
   const reference = cleanText(field("reference"), 80) ?? null;
   const notes = cleanText(field("notes"), 1000) ?? null;
+  // Who received the money: a folder member, or left blank. Not sent means the recorder (or, on edit, unchanged).
+  let receivedBy;
+  if (field("receivedBy") !== undefined) {
+    receivedBy = field("receivedBy") ? Number(field("receivedBy")) : null;
+    if (receivedBy && !folderRole(ctx.folderId, receivedBy)) return fail("Choose a member of this folder as the receiver.");
+  }
 
   const { file: proof, error } = await saveUpload(form.get("proof"));
   if (error) return fail(error);
 
   if (existing) {
-    updatePayment(existing.id, { projectId: project.id, amount, paymentDate, type, mode, reference, notes });
+    updatePayment(existing.id, { projectId: project.id, amount, paymentDate, type, mode, reference, notes, receivedBy });
     if (proof || field("removeProof") === "1") {
       const old = setPaymentProof(existing.id, proof ?? null);
       if (old) removeFile(old);
@@ -67,7 +78,7 @@ export async function POST(request, { params }) {
     return folderJson(ctx.folderId, ctx.user.id);
   }
 
-  const newPaymentId = createPayment({ projectId: project.id, amount, paymentDate, type, mode, reference, notes, proof, status: ctx.isAdmin ? "verified" : "pending", createdBy: ctx.user.id });
+  const newPaymentId = createPayment({ projectId: project.id, amount, paymentDate, type, mode, reference, notes, receivedBy, proof, status: ctx.isAdmin ? "verified" : "pending", createdBy: ctx.user.id });
   // Recorded for an activity's milestone: link it, so the activity shows the milestone as received.
   const activity = field("activityId") ? getActivity(ctx.folderId, Number(field("activityId"))) : null;
   if (activity && activity.projectId === project.id) linkMilestonePayment(activity.id, newPaymentId);
@@ -89,6 +100,11 @@ export async function PATCH(request, { params }) {
   const payment = body ? getPayment(ctx.folderId, Number(body.paymentId)) : null;
   if (!payment) return fail("Payment not found.", 404);
   if (!["verified", "rejected", "pending"].includes(body.status)) return fail("Invalid status.");
+  // Bringing a rejected payment back makes it count again.
+  if (payment.status === "rejected" && body.status !== "rejected") {
+    const over = overpaymentError(getProject(ctx.folderId, payment.projectId), payment.amount, payment.id);
+    if (over) return fail(over);
+  }
 
   reviewPayment(payment.id, body.status, ctx.user.id, cleanText(body.note, 300) ?? null);
   if (body.status !== "pending" && payment.createdBy && payment.createdBy !== ctx.user.id) {

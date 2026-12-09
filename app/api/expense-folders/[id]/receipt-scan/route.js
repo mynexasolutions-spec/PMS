@@ -23,7 +23,7 @@ function throttled(userId) {
 
 /** Multipart form with "image": a receipt photo (JPEG / PNG / WebP). Answers the expense fields read from it. Saves nothing. */
 export async function POST(request, { params }) {
-  const ctx = await loadFolder(request, params);
+  const ctx = await loadFolder(request, params, { admin: true }); // only folder admins add expenses
   if (ctx.error) return ctx.error;
   if (!process.env.GROQ_API_KEY) return fail("The AI receipt scanner is not configured (GROQ_API_KEY missing).", 503);
   if (throttled(ctx.user.id)) return fail("Too many AI requests. Wait a minute and try again.", 429);

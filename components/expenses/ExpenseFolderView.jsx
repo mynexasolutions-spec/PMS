@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Banknote, BarChart3, CalendarDays, MessagesSquare, HandCoins, Hourglass, IndianRupee, Kanban, Receipt, Settings2, TrendingUp, Users, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Banknote, BarChart3, CalendarDays, MessagesSquare, HandCoins, Hourglass, IndianRupee, Kanban, Settings2, StickyNote, TrendingUp, Users, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Greeting from "@/components/overview/Greeting";
 import { request, upload } from "@/lib/api";
@@ -12,24 +12,27 @@ import ExpenseChatTab from "./ExpenseChatTab";
 import ExpenseKanban from "./ExpenseKanban";
 import ExpenseFormModal from "./ExpenseFormModal";
 import ExpenseProjectModal from "./ExpenseProjectModal";
-import ExpensesTab from "./ExpensesTab";
+import ProjectStickyTab from "@/components/projects/ProjectStickyTab";
 import ExpenseSettingsTab from "./ExpenseSettingsTab";
 import ExpenseSummaryTab from "./ExpenseSummaryTab";
 import ExpenseTeamTab from "./ExpenseTeamTab";
 import PaymentFormModal from "./PaymentFormModal";
-import PaymentsTab from "./PaymentsTab";
+import TransactionsTab from "./TransactionsTab";
 import { formatINR } from "./format";
 
 const TABS = [
   { id: "kanban", label: "Kanban Board", icon: Kanban },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "chat", label: "Project Chat", icon: MessagesSquare },
-  { id: "payments", label: "Payments", icon: Banknote },
-  { id: "expenses", label: "Expenses", icon: Receipt },
+  { id: "sticky", label: "Sticky Notes", icon: StickyNote },
+  { id: "transactions", label: "Transactions", icon: ArrowLeftRight },
   { id: "summary", label: "Summary", icon: BarChart3 },
   { id: "team", label: "Team", icon: Users },
   { id: "settings", label: "Folder settings", icon: Settings2, adminOnly: true, iconOnly: true },
 ];
+
+// Old links (notifications, bookmarks) still open the right list, pre-filtered.
+const LEGACY_TABS = { payments: "in", expenses: "out" };
 
 function Kpi({ label, value, icon: Icon, tone }) {
   return (
@@ -50,7 +53,8 @@ export default function ExpenseFolderView({ folderId, initialTab = "kanban" }) {
   const { notify, currentUser } = useApp();
   const [view, setView] = useState(null);
   const [missing, setMissing] = useState(false);
-  const [tab, setTab] = useState(TABS.some((t) => t.id === initialTab) ? initialTab : "kanban");
+  const [tab, setTab] = useState(LEGACY_TABS[initialTab] ? "transactions" : TABS.some((t) => t.id === initialTab) ? initialTab : "kanban");
+  const initialKind = LEGACY_TABS[initialTab] ?? "all";
   const [projectModal, setProjectModal] = useState(null); // { projectId } or { columnId, defaults } for a new one
   const [expenseModal, setExpenseModal] = useState(null); // { expense } or { projectId } for a new one
   const [paymentModal, setPaymentModal] = useState(null);
@@ -188,9 +192,9 @@ export default function ExpenseFolderView({ folderId, initialTab = "kanban" }) {
             {id === "chat" && unreadChats > 0 && (
               <span className="grid h-[20px] min-w-[20px] place-items-center rounded-full bg-brand-600 px-1.5 text-[11px] font-bold text-white">{unreadChats > 99 ? "99+" : unreadChats}</span>
             )}
-            {isAdmin && ((id === "expenses" && pending.length > 0) || (id === "payments" && pendingPayments.length > 0)) && (
+            {isAdmin && id === "transactions" && pending.length + pendingPayments.length > 0 && (
               <span className="grid h-[20px] min-w-[20px] place-items-center rounded-full bg-amber-200 px-1.5 text-[11px] font-bold text-amber-900">
-                {id === "expenses" ? pending.length : pendingPayments.length}
+                {pending.length + pendingPayments.length}
               </span>
             )}
           </button>
@@ -219,8 +223,8 @@ export default function ExpenseFolderView({ folderId, initialTab = "kanban" }) {
       {activeTab === "kanban" && <ExpenseKanban ctx={ctx} />}
       {activeTab === "calendar" && <ExpenseCalendar ctx={ctx} />}
       {activeTab === "chat" && <ExpenseChatTab ctx={ctx} onUnreadChange={setChatUnread} />}
-      {activeTab === "payments" && <PaymentsTab ctx={ctx} />}
-      {activeTab === "expenses" && <ExpensesTab ctx={ctx} />}
+      {activeTab === "sticky" && <ProjectStickyTab expenseFolder={{ id: view.folder.id, name: view.folder.name }} isAdmin={isAdmin} />}
+      {activeTab === "transactions" && <TransactionsTab ctx={ctx} initialKind={initialKind} />}
       {activeTab === "summary" && <ExpenseSummaryTab ctx={ctx} />}
       {activeTab === "team" && <ExpenseTeamTab ctx={ctx} />}
       {activeTab === "settings" && isAdmin && <ExpenseSettingsTab ctx={ctx} />}

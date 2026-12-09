@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, ShieldCheck, FolderKanban, Calendar, FileText, SquareCheckBig, StickyNote, Users, KeyRound, Wallet } from "lucide-react";
+import { LayoutGrid, FolderKanban, Calendar, FileText, SquareCheckBig, StickyNote, KeyRound, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 const sectionLabel = "px-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink/70";
@@ -17,21 +17,9 @@ export default function Sidebar() {
   // Normal development projects (excluding vault-only credentials containers)
   const normalProjectsCount = app.projects.filter((p) => !p.isVaultOnly).length;
 
-  // Count badge strictly dedicated to pending requests (collaborator requests + project invitations)
-  const pendingRequestsCount =
-    (app.pendingCollaboratorRequestsCount || 0) + (app.pendingProjectInvitesCount || 0);
-
   const navWorkspace = [
     { label: "Overview", icon: LayoutGrid, href: "/" },
-    { label: "Action Center", icon: ShieldCheck, href: "/tasks", badge: app.myPendingActionsCount },
     { label: "Projects", icon: FolderKanban, href: "/projects", badge: normalProjectsCount },
-    {
-      label: "Collaborators",
-      icon: Users,
-      href: "/collaborators",
-      badge: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
-      badgeHighlight: pendingRequestsCount > 0,
-    },
     // Only for accounts the superadmin enabled, and for people who accepted an invitation to an expense folder.
     ...(app.expenseNav ? [{ label: "Expense Management", icon: Wallet, href: "/expenses" }] : []),
   ];

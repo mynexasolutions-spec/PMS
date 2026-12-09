@@ -2,6 +2,8 @@ import { authorize } from "@/lib/auth";
 import { createNotification, deleteProject, getProject, isProjectAdmin, updateProject } from "@/lib/db/repo";
 import { isStage } from "@/lib/constants";
 import { fail, idFrom, noContent, readJson } from "@/lib/http";
+import { projectDocFiles } from "@/lib/db/projectDocs";
+import { removeFile } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,5 +113,9 @@ export async function DELETE(request, { params }) {
     return fail("Only a Project Admin can delete this project.", 403);
   }
 
-  return deleteProject(id) ? noContent() : fail("Project could not be deleted.", 500);
+  // The document rows go with the project (ON DELETE CASCADE); their files are removed here.
+  const docFiles = projectDocFiles(id);
+  if (!deleteProject(id)) return fail("Project could not be deleted.", 500);
+  for (const stored of docFiles) removeFile(stored);
+  return noContent();
 }
