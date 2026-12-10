@@ -1,3 +1,4 @@
+import { viewerOf } from "@/lib/docPages";
 import { deleteDocument, getDocument, getProjectDocs } from "@/lib/db/projectDocs";
 import { fail } from "@/lib/http";
 import { loadProjectDocs } from "@/lib/projectDocsApi";
@@ -50,5 +51,5 @@ export async function DELETE(request, { params }) {
   if (!ctx.isAdmin && doc.uploadedBy !== ctx.user.id) return fail("Only the uploader or a Project Admin can delete this document.", 403);
   const stored = deleteDocument(ctx.projectId, doc.id);
   if (stored) removeFile(stored);
-  return Response.json(getProjectDocs(ctx.projectId));
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
 }

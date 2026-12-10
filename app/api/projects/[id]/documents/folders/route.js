@@ -1,7 +1,9 @@
+import { viewerOf } from "@/lib/docPages";
 import { createDocFolder, deleteDocFolder, folderNameTaken, getDocFolder, getProjectDocs, renameDocFolder } from "@/lib/db/projectDocs";
 import { fail, readJson } from "@/lib/http";
 import { cleanFolderName, loadProjectDocs } from "@/lib/projectDocsApi";
 import { removeFile } from "@/lib/uploads";
+import { othersPagesInFolderTree } from "@/lib/db/projectPages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ export async function POST(request, { params }) {
   if (parentId !== null && !getDocFolder(ctx.projectId, parentId)) return fail("The parent folder no longer exists.", 404);
   if (folderNameTaken(ctx.projectId, parentId, name)) return fail(`A folder named "${name}" already exists here.`);
   createDocFolder(ctx.projectId, parentId, name, ctx.user.id);
-  return Response.json(getProjectDocs(ctx.projectId), { status: 201 });
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)), { status: 201 });
 }
 
 /** { folderId, name } renames a folder: its creator or a Project Admin. */
@@ -32,7 +34,7 @@ export async function PATCH(request, { params }) {
   if (!name) return fail("Give the folder a name.");
   if (folderNameTaken(ctx.projectId, folder.parentId, name, folder.id)) return fail(`A folder named "${name}" already exists here.`);
   renameDocFolder(ctx.projectId, folder.id, name);
-  return Response.json(getProjectDocs(ctx.projectId));
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
 }
 
 /** ?folderId= deletes the folder with everything inside it: its creator or a Project Admin. */
@@ -43,6 +45,10 @@ export async function DELETE(request, { params }) {
   const folder = folderId ? getDocFolder(ctx.projectId, folderId) : null;
   if (!folder) return fail("Folder not found.", 404);
   if (!ctx.isAdmin && folder.createdBy !== ctx.user.id) return fail("Only the folder's creator or a Project Admin can delete it.", 403);
+  // Pages can be private to their author, so only an admin may delete a folder holding someone else's pages.
+  if (!viewerOf(ctx).admin && othersPagesInFolderTree(ctx.projectId, folder.id, ctx.user.id) > 0) {
+    return fail("This folder holds pages written by other people. Ask a Project Admin to delete it.", 403);
+  }
   for (const stored of deleteDocFolder(ctx.projectId, folder.id)) removeFile(stored);
-  return Response.json(getProjectDocs(ctx.projectId));
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
 }

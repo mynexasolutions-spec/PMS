@@ -9,6 +9,7 @@ import {
   File,
   FileArchive,
   FileImage,
+  FilePlus,
   FileSpreadsheet,
   FileText,
   Folder,
@@ -20,11 +21,13 @@ import {
   Search,
   Trash2,
   Upload,
+  Users,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
 import { useCloseOnOutsideClick } from "@/components/ui/useCloseOnOutsideClick";
 import { request, upload } from "@/lib/api";
+import PageWorkspace, { isShared, usePageSearch } from "./docs/PageWorkspace";
 
 // Kept in step with lib/projectDocsApi.js and the ALLOWED list in lib/uploads.js.
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -120,10 +123,31 @@ function FolderNameModal({ title, initial, onCancel, onSave }) {
   );
 }
 
-/** Shared project documents: folders (nested) with files any member can upload; each file shows who uploaded it. */
+/** The ?page= of the address bar (a shared link to a page). */
+function pageFromUrl() {
+  const id = Number(new URLSearchParams(window.location.search).get("page"));
+  return Number.isInteger(id) && id > 0 ? { id, fresh: false } : null;
+}
+
+/** Keeps ?page= in the address bar in step with the open page, so the link can be copied or reloaded. */
+function setPageInUrl(id) {
+  const params = new URLSearchParams(window.location.search);
+  if (id) params.set("page", String(id));
+  else params.delete("page");
+  const query = params.toString();
+  window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+}
+
+/**
+ * Project documents: folders (nested) holding uploaded files any member can add, and pages written in the app
+ * (private to their author and admins until shared with project members; downloadable as .docx).
+ */
 export default function ProjectDocumentsTab({ project }) {
   const { currentUser, notify, confirmDialog } = useApp();
-  const [data, setData] = useState({ folders: [], documents: [] });
+  const [data, setData] = useState({ folders: [], documents: [], pages: [] });
+  const [openPage, setOpenPage] = useState(null); // { id, fresh }
+  const [fullscreen, setFullscreen] = useState(false);
+  const [sideQuery, setSideQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [folderId, setFolderId] = useState(null); // null = top level
   const [query, setQuery] = useState("");
@@ -141,12 +165,22 @@ export default function ProjectDocumentsTab({ project }) {
   const load = useCallback(async () => {
     const { ok, data: next } = await request(base);
     setLoading(false);
-    if (ok && next) setData(next);
+    if (ok && next) setData({ pages: [], ...next });
   }, [base]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // A link to a page opens it. Read after mounting: the server render has no address bar, and both renders must match.
+  // Leaving the Documents tab drops ?page= so other tabs don't carry it.
+  // (Kept in a ref, so React's dev-mode double run of effects still finds it after the cleanup removed it from the URL.)
+  const linkedPage = useRef(undefined);
+  useEffect(() => {
+    if (linkedPage.current === undefined) linkedPage.current = pageFromUrl();
+    if (linkedPage.current) showPage(linkedPage.current.id);
+    return () => setPageInUrl(null);
+  }, []);
 
   const folderById = useMemo(() => new Map(data.folders.map((f) => [f.id, f])), [data.folders]);
   // A folder deleted by someone else while open falls back to the top level.
@@ -163,7 +197,10 @@ export default function ProjectDocumentsTab({ project }) {
   );
 
   const countIn = useCallback(
-    (id) => data.folders.filter((f) => f.parentId === id).length + data.documents.filter((d) => d.folderId === id).length,
+    (id) =>
+      data.folders.filter((f) => f.parentId === id).length +
+      data.documents.filter((d) => d.folderId === id).length +
+      data.pages.filter((p) => p.folderId === id).length,
     [data],
   );
 
@@ -172,6 +209,9 @@ export default function ProjectDocumentsTab({ project }) {
   const documents = q
     ? data.documents.filter((d) => [d.filename, d.uploadedByName].some((t) => t?.toLowerCase().includes(q)))
     : data.documents.filter((d) => d.folderId === currentId);
+  // Search looks through page text on the server; without a query the open folder's pages are listed.
+  const pageResults = usePageSearch(base, query);
+  const pages = q ? pageResults ?? data.pages.filter((p) => p.title.toLowerCase().includes(q)) : data.pages.filter((p) => p.folderId === currentId);
 
   /** Sends a change; every endpoint answers with the whole document list. */
   async function send(url, method, body) {
@@ -180,9 +220,28 @@ export default function ProjectDocumentsTab({ project }) {
       notify(next?.error ?? "Something went wrong.");
       return false;
     }
-    if (next?.folders) setData(next);
+    if (next?.folders) setData({ pages: [], ...next });
     return true;
   }
+
+  function showPage(id, fresh = false) {
+    setOpenPage(id ? { id, fresh } : null);
+    setPageInUrl(id);
+  }
+
+  /** Creates an empty page in `folderId` and opens it with the title selected. */
+  async function newPage(folderId) {
+    if (!folderId) return notify("Open a folder first: pages are created inside a folder.");
+    const { ok, data: next } = await request(`${base}/pages`, "POST", { folderId });
+    if (!ok) return notify(next?.error ?? "Could not create the page.");
+    setData({ folders: next.folders, documents: next.documents, pages: next.pages });
+    showPage(next.page.id, true);
+  }
+
+  // Title and sharing changes made in the editor show up in the lists without reloading them.
+  const updatePageMeta = useCallback((meta) => {
+    setData((prev) => ({ ...prev, pages: prev.pages.map((p) => (p.id === meta.id ? { ...p, ...meta } : p)) }));
+  }, []);
 
   async function uploadFiles(list) {
     const files = [...list];
@@ -199,7 +258,7 @@ export default function ProjectDocumentsTab({ project }) {
     const { ok, data: next } = await upload(base, form);
     setUploading(false);
     if (!ok) return notify(next?.error ?? "Upload failed.");
-    if (next?.folders) setData(next);
+    if (next?.folders) setData({ pages: [], ...next });
     notify(`${files.length} file${files.length === 1 ? "" : "s"} uploaded to ${current.name}.`);
   }
 
@@ -207,7 +266,7 @@ export default function ProjectDocumentsTab({ project }) {
     const inside = countIn(folder.id);
     const ok = await confirmDialog({
       title: `Delete "${folder.name}"?`,
-      message: inside ? "Everything inside it (sub-folders and files) will be deleted too. This can't be undone." : "This can't be undone.",
+      message: inside ? "Everything inside it (sub-folders, pages and files) will be deleted too. This can't be undone." : "This can't be undone.",
       confirmText: "Delete",
       type: "danger",
     });
@@ -220,7 +279,39 @@ export default function ProjectDocumentsTab({ project }) {
   }
 
   const crumbs = current ? pathOf(current.id) : [];
-  const empty = !loading && folders.length === 0 && documents.length === 0;
+  const empty = !loading && folders.length === 0 && documents.length === 0 && pages.length === 0;
+
+  if (openPage) {
+    const page = data.pages.find((p) => p.id === openPage.id);
+    // The page's folder (known once the list has loaded; a page opened from a link may arrive first).
+    const pageFolderId = page?.folderId ?? currentId;
+    return (
+      <PageWorkspace
+        key={openPage.id}
+        fullscreen={fullscreen}
+        setFullscreen={setFullscreen}
+        query={sideQuery}
+        setQuery={setSideQuery}
+        project={project}
+        base={base}
+        pageId={openPage.id}
+        fresh={openPage.fresh}
+        folderPath={pageFolderId ? pathOf(pageFolderId) : []}
+        folderPages={data.pages.filter((p) => p.folderId === pageFolderId)}
+        onOpenPage={(id) => showPage(id)}
+        onNewPage={() => newPage(pageFolderId)}
+        onClose={() => {
+          if (page?.folderId) setFolderId(page.folderId);
+          setFullscreen(false);
+          showPage(null);
+        }}
+        onDocs={(next) => next?.folders && setData({ folders: next.folders, documents: next.documents, pages: next.pages ?? [] })}
+        onPageMeta={updatePageMeta}
+        notify={notify}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <div
@@ -244,7 +335,7 @@ export default function ProjectDocumentsTab({ project }) {
           <p className="eyebrow">Project documents</p>
           <h3 className="text-[18px] font-bold">{project.name} Documents</h3>
           <p className="mt-0.5 text-[13px] text-muted">
-            {current ? `Upload files into ${current.name}, or drag them here.` : "Create or open a folder to upload documents into it."}
+            {current ? `Write a page or upload files into ${current.name} (or drag them here).` : "Create or open a folder to write pages and upload documents into it."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -253,7 +344,12 @@ export default function ProjectDocumentsTab({ project }) {
           </button>
           {/* Files live only inside folders, so uploading is offered once a folder is open. */}
           {current && (
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading} className="btn-primary disabled:opacity-60">
+            <button type="button" onClick={() => newPage(currentId)} className="btn-primary">
+              <FilePlus size={16} /> New page
+            </button>
+          )}
+          {current && (
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={uploading} className="btn-secondary disabled:opacity-60">
               <Upload size={16} /> {uploading ? "Uploading…" : `Upload to ${current.name}`}
             </button>
           )}
@@ -300,7 +396,7 @@ export default function ProjectDocumentsTab({ project }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search all files, uploader…"
+            placeholder="Search files, pages and page text…"
             className="h-[40px] w-full rounded-xl border border-line bg-white pl-9 pr-3 text-[13.5px] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
           />
         </label>
@@ -311,10 +407,10 @@ export default function ProjectDocumentsTab({ project }) {
       ) : empty ? (
         <div className="mt-4 rounded-2xl border-2 border-dashed border-line p-10 text-center">
           <FolderOpen size={34} className="mx-auto text-muted" />
-          <p className="mt-2 font-semibold">{q ? "No files match your search." : current ? "This folder is empty." : "No documents yet."}</p>
+          <p className="mt-2 font-semibold">{q ? "Nothing matches your search." : current ? "This folder is empty." : "No documents yet."}</p>
           {!q && (
             <p className="mt-1 text-[13px] text-muted">
-              {current ? "Upload or drop Word, PDF, Excel and other files here." : "Create a folder first, then open it to upload documents."}
+              {current ? "Write a new page, or upload / drop Word, PDF, Excel and other files here." : "Create a folder first, then open it to write pages and upload documents."}
             </p>
           )}
           {!q && !current && (
@@ -350,6 +446,38 @@ export default function ProjectDocumentsTab({ project }) {
                       </div>
                       {canEdit && <FolderMenu onRename={() => setNameModal({ folder: f })} onDelete={() => deleteFolder(f)} />}
                     </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {pages.length > 0 && (
+            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line">
+              {pages.map((p) => {
+                const where = q && p.folderId ? pathOf(p.folderId).map((f) => f.name).join(" / ") : "";
+                return (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => showPage(p.id)} className="flex w-full items-start gap-3 bg-white p-3 text-left transition hover:bg-[#f9fcfa]">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                        <FileText size={20} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold leading-snug wrap-anywhere">{p.title}</p>
+                        {p.snippet && <p className="mt-0.5 line-clamp-2 text-[12.5px] text-ink/70">{p.snippet}</p>}
+                        <p className="mt-0.5 text-[12px] text-muted">
+                          Page{where ? ` · in ${where}` : ""} · by {p.createdByName ?? "a former member"} · edited {formatWhen(p.updatedAt)}
+                          {p.access === "view" ? " · view only" : ""}
+                        </p>
+                      </div>
+                      <span
+                        title={isShared(p) ? "Shared with project members" : "Private: only its creator and admins"}
+                        className={`mt-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${isShared(p) ? "bg-brand-50 text-brand-800" : "bg-slate-100 text-slate-600"}`}
+                      >
+                        {isShared(p) ? <Users size={12} /> : null}
+                        {isShared(p) ? "Shared" : "Private"}
+                      </span>
+                    </button>
                   </li>
                 );
               })}

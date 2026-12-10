@@ -1,3 +1,4 @@
+import { viewerOf } from "@/lib/docPages";
 import { addDocument, getDocFolder, getProjectDocs } from "@/lib/db/projectDocs";
 import { fail } from "@/lib/http";
 import { MAX_DOCS_PER_UPLOAD, MAX_DOC_BYTES, loadProjectDocs } from "@/lib/projectDocsApi";
@@ -12,7 +13,7 @@ const noStore = { "Cache-Control": "no-store" };
 export async function GET(request, { params }) {
   const ctx = await loadProjectDocs(request, params);
   if (ctx.error) return ctx.error;
-  return Response.json(getProjectDocs(ctx.projectId), { headers: noStore });
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)), { headers: noStore });
 }
 
 /** Multipart upload: one or more `files` and the `folderId` they go into (files live only inside folders). Validated as a whole before anything is written. */
@@ -49,5 +50,5 @@ export async function POST(request, { params }) {
     const storedName = saveFile(Buffer.from(await file.arrayBuffer()), filename);
     addDocument({ projectId: ctx.projectId, folderId, filename, storedName, mime, size: file.size, userId: ctx.user.id });
   }
-  return Response.json(getProjectDocs(ctx.projectId), { status: 201, headers: noStore });
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)), { status: 201, headers: noStore });
 }

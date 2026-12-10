@@ -525,3 +525,91 @@ body {
     scrollbar-width: none;
   }
 }
+
+/* Document pages (components/projects/docs/PageEditor.jsx): Tailwind's reset strips list markers and heading sizes. */
+@layer components {
+  .doc-prose {
+    @apply text-[15px] leading-[1.7] text-ink outline-none;
+    min-height: 340px;
+    word-wrap: break-word;
+  }
+  .doc-prose > * + * { margin-top: 0.6em; }
+  .doc-prose h1 { @apply mt-6 text-[26px] font-bold leading-tight; }
+  .doc-prose h2 { @apply mt-5 text-[21px] font-bold leading-snug; }
+  .doc-prose h3 { @apply mt-4 text-[17.5px] font-semibold leading-snug; }
+  .doc-prose ul { @apply list-disc pl-6; }
+  .doc-prose ol { @apply list-decimal pl-6; }
+  .doc-prose li > p { margin: 0; }
+  .doc-prose li + li { margin-top: 0.2em; }
+  .doc-prose ul[data-type="taskList"] { @apply list-none pl-1; }
+  .doc-prose ul[data-type="taskList"] li { @apply flex items-start gap-2; }
+  .doc-prose ul[data-type="taskList"] li > label { @apply mt-[0.3em] shrink-0 select-none; }
+  .doc-prose ul[data-type="taskList"] li > label input { @apply h-4 w-4 cursor-pointer accent-brand-600; }
+  .doc-prose ul[data-type="taskList"] li > div { @apply min-w-0 flex-1; }
+  .doc-prose ul[data-type="taskList"] li[data-checked="true"] > div { @apply text-muted line-through; }
+  .doc-prose blockquote { @apply border-l-4 border-[#c7cdd4] pl-4 text-ink/80 italic; }
+  .doc-prose code { @apply rounded bg-[#f1f3f5] px-1 py-0.5 font-mono text-[0.88em]; }
+  .doc-prose pre { @apply overflow-x-auto rounded-lg bg-[#1e2420] p-4 font-mono text-[13.5px] leading-relaxed text-[#e6ece8]; }
+  .doc-prose pre code { @apply bg-transparent p-0 text-inherit; }
+  .doc-prose hr { @apply my-5 border-t border-line; }
+  .doc-prose hr.ProseMirror-selectednode { @apply border-brand-400; }
+  .doc-prose a { @apply cursor-pointer text-blue-700 underline; }
+  .doc-prose table { @apply my-2 w-full table-fixed border-collapse overflow-hidden; }
+  .doc-prose th, .doc-prose td { @apply relative border border-[#d5dcd8] px-2.5 py-1.5 align-top; }
+  .doc-prose th { @apply bg-[#eef2f5] text-left font-semibold; }
+  .doc-prose th > p, .doc-prose td > p { margin: 0; }
+  .doc-prose .selectedCell::after { content: ""; @apply pointer-events-none absolute inset-0 bg-brand-200/40; }
+  .doc-prose .tableWrapper { @apply overflow-x-auto; }
+  .doc-prose p.is-empty::before,
+  .doc-prose h1.is-empty::before,
+  .doc-prose h2.is-empty::before,
+  .doc-prose h3.is-empty::before {
+    content: attr(data-placeholder);
+    @apply pointer-events-none float-left h-0 text-ink/35;
+  }
+}
+
+/* Document pages on wide screens: the editor text, title, toolbar and page list grow with the rest of the app.
+   Unlayered (after the components layer), so these beat the base sizes above. */
+@media (min-width: 1024px) {
+  .doc-grid { grid-template-columns: var(--doc-side, 270px) minmax(0, 1fr); }
+}
+@media (min-width: 1536px) {
+  .doc-workspace { --doc-side: 300px; }
+  .doc-prose { font-size: 16.5px; }
+  .doc-prose h1 { font-size: 28px; }
+  .doc-prose h2 { font-size: 23px; }
+  .doc-prose h3 { font-size: 19px; }
+  .doc-prose pre { font-size: 14.5px; }
+  .doc-title { font-size: 34px; }
+  .doc-tool { width: 36px; height: 36px; }
+  .doc-tool svg { width: 18px; height: 18px; }
+  .doc-tool-select { height: 36px; font-size: 14.5px; }
+  .doc-actions .icon-btn { width: 40px; height: 40px; }
+  .doc-actions .btn-compact { height: 40px; }
+  .doc-side-list .text-\[13\.5px\] { font-size: 15px; }
+}
+@media (min-width: 1920px) {
+  .doc-workspace { --doc-side: 330px; }
+  .doc-prose { font-size: 17.5px; }
+  .doc-prose h1 { font-size: 30px; }
+  .doc-prose h2 { font-size: 24.5px; }
+  .doc-prose h3 { font-size: 20px; }
+  .doc-title { font-size: 36px; }
+  .doc-meta { font-size: 14.5px; }
+  .doc-tool { width: 38px; height: 38px; }
+  .doc-tool svg { width: 19px; height: 19px; }
+  .doc-side-list .text-\[13\.5px\] { font-size: 15.5px; }
+}
+@media (min-width: 2560px) {
+  .doc-workspace { --doc-side: 380px; }
+  .doc-prose { font-size: 19px; }
+  .doc-prose h1 { font-size: 34px; }
+  .doc-prose h2 { font-size: 27px; }
+  .doc-prose h3 { font-size: 22px; }
+  .doc-title { font-size: 40px; }
+  .doc-meta { font-size: 16px; }
+  .doc-tool { width: 42px; height: 42px; }
+  .doc-tool svg { width: 21px; height: 21px; }
+  .doc-side-list .text-\[13\.5px\] { font-size: 17px; }
+}
