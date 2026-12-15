@@ -1,8 +1,7 @@
 import { viewerOf } from "@/lib/docPages";
-import { createDocFolder, deleteDocFolder, folderNameTaken, getDocFolder, getProjectDocs, renameDocFolder } from "@/lib/db/projectDocs";
+import { createDocFolder, folderNameTaken, getDocFolder, getProjectDocs, renameDocFolder, trashDocItem } from "@/lib/db/projectDocs";
 import { fail, readJson } from "@/lib/http";
 import { cleanFolderName, loadProjectDocs } from "@/lib/projectDocsApi";
-import { removeFile } from "@/lib/uploads";
 import { othersPagesInFolderTree } from "@/lib/db/projectPages";
 
 export const runtime = "nodejs";
@@ -37,7 +36,7 @@ export async function PATCH(request, { params }) {
   return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
 }
 
-/** ?folderId= deletes the folder with everything inside it: its creator or a Project Admin. */
+/** ?folderId= moves the folder, with everything inside it, to the trash: its creator or a Project Admin. */
 export async function DELETE(request, { params }) {
   const ctx = await loadProjectDocs(request, params);
   if (ctx.error) return ctx.error;
@@ -49,6 +48,6 @@ export async function DELETE(request, { params }) {
   if (!viewerOf(ctx).admin && othersPagesInFolderTree(ctx.projectId, folder.id, ctx.user.id) > 0) {
     return fail("This folder holds pages written by other people. Ask a Project Admin to delete it.", 403);
   }
-  for (const stored of deleteDocFolder(ctx.projectId, folder.id)) removeFile(stored);
+  trashDocItem(ctx.projectId, "folder", folder.id, ctx.user.id);
   return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
 }

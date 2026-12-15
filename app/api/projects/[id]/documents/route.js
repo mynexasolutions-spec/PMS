@@ -1,18 +1,19 @@
 import { viewerOf } from "@/lib/docPages";
-import { addDocument, getDocFolder, getProjectDocs } from "@/lib/db/projectDocs";
+import { addDocument, getDocFolder, getProjectDocs, purgeTrash } from "@/lib/db/projectDocs";
 import { fail } from "@/lib/http";
 import { MAX_DOCS_PER_UPLOAD, MAX_DOC_BYTES, loadProjectDocs } from "@/lib/projectDocsApi";
-import { cleanName, mimeFor, saveFile } from "@/lib/uploads";
+import { cleanName, mimeFor, removeFile, saveFile } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" };
 
-/** Every folder and document of the project. */
+/** Every folder and document of the project (what has been in the trash too long is removed first). */
 export async function GET(request, { params }) {
   const ctx = await loadProjectDocs(request, params);
   if (ctx.error) return ctx.error;
+  for (const stored of purgeTrash(ctx.projectId)) removeFile(stored);
   return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)), { headers: noStore });
 }
 

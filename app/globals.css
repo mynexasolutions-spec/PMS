@@ -394,6 +394,41 @@ body {
   }
 }
 
+/* Row menus on phones: a sheet sliding up from the bottom. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.menu-sheet {
+  animation: sheet-up 0.18s ease-out;
+}
+/* Thin, green-tinted scrollbars everywhere in Documents (the panes, the tree, the editor). */
+.doc-workspace,
+.doc-workspace * {
+  scrollbar-width: thin;
+  scrollbar-color: #c3d5c8 transparent;
+}
+.doc-workspace ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.doc-workspace ::-webkit-scrollbar-thumb {
+  background: #c3d5c8;
+  border-radius: 9999px;
+}
+.doc-workspace ::-webkit-scrollbar-thumb:hover {
+  background: #9fbfa8;
+}
+
+/* The documents tree's ⋮ menu (placed by its own code, so not a .menu-popover). */
+.row-menu {
+  animation: menu-pop 0.14s ease-out;
+}
+
 @keyframes lockShake {
   0%, 100% {
     transform: translateX(0);
@@ -572,7 +607,7 @@ body {
 /* Document pages on wide screens: the editor text, title, toolbar and page list grow with the rest of the app.
    Unlayered (after the components layer), so these beat the base sizes above. */
 @media (min-width: 1024px) {
-  .doc-grid { grid-template-columns: var(--doc-side, 270px) minmax(0, 1fr); }
+  .doc-grid { grid-template-columns: var(--doc-side, 290px) minmax(0, 1fr); }
 }
 @media (min-width: 1536px) {
   .doc-workspace { --doc-side: 300px; }

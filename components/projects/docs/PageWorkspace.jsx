@@ -7,13 +7,10 @@ import {
   ChevronRight,
   Download,
   Eye,
-  FileText,
   History,
   Link2,
   Maximize2,
   Minimize2,
-  Plus,
-  Search,
   Trash2,
   TriangleAlert,
   Users,
@@ -61,12 +58,12 @@ function HeaderButton({ label, onClick, children, className = "" }) {
 }
 
 /**
- * One page open for reading or writing: the folder's pages on the left, the page on the right.
+ * One page open for reading or writing (the documents tree beside it belongs to the parent).
  * Edits save themselves a moment after typing stops; a save racing someone else's shows a choice instead of overwriting.
  */
 export default function PageWorkspace({
-  project, base, pageId, fresh, folderPath, folderPages, onOpenPage, onNewPage, onClose, onDocs, onPageMeta, notify, confirmDialog,
-  fullscreen, setFullscreen, query, setQuery,
+  project, base, pageId, fresh, folderPath, onOpenFolder, onClose, onDocs, onPageMeta, notify, confirmDialog,
+  fullscreen, setFullscreen,
 }) {
   const [page, setPage] = useState(null);
   const [editorKey, setEditorKey] = useState(0);
@@ -74,7 +71,6 @@ export default function PageWorkspace({
   const [status, setStatus] = useState("saved"); // saved | dirty | saving | error | conflict
   const [conflict, setConflict] = useState(null); // the other person's page
   const [modal, setModal] = useState(null); // "share" | "history"
-  const results = usePageSearch(base, query);
 
   const pageUrl = `${base}/pages/${pageId}`;
   const revision = useRef(0);
@@ -194,13 +190,6 @@ export default function PageWorkspace({
     };
   }, [flush]);
 
-  useEffect(() => {
-    if (!fullscreen) return;
-    const onKey = (e) => e.key === "Escape" && !document.querySelector('[role="dialog"]') && setFullscreen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen]);
-
   async function done() {
     if (await flush()) onClose();
   }
@@ -246,9 +235,9 @@ export default function PageWorkspace({
 
   async function remove() {
     const ok = await confirmDialog({
-      title: `Delete "${page.title}"?`,
-      message: "The page and its history will be deleted for everyone. This can't be undone.",
-      confirmText: "Delete",
+      title: `Move "${page.title}" to the trash?`,
+      message: "It disappears for everyone it is shared with. You can restore it, with its history, from the Trash for 30 days.",
+      confirmText: "Move to trash",
       type: "danger",
     });
     if (!ok) return;
@@ -256,7 +245,7 @@ export default function PageWorkspace({
     const res = await request(pageUrl, "DELETE");
     if (!res.ok) return notify(res.data?.error ?? "Could not delete the page.");
     onDocs(res.data);
-    notify("Page deleted.");
+    notify("Page moved to the trash.");
     onClose();
   }
 
@@ -273,56 +262,10 @@ export default function PageWorkspace({
     conflict: "Not saved",
   }[status];
 
-  const listed = results ?? folderPages;
-
   return (
-    <div className={`doc-workspace ${fullscreen ? "fixed inset-0 z-[55] flex flex-col overflow-hidden bg-[#f6f8f7] p-2 sm:p-4" : ""}`}>
-      <div className={`doc-grid grid gap-4 ${fullscreen ? "min-h-0 flex-1" : ""}`}>
-        {/* The folder's pages */}
-        <aside className={`hidden flex-col rounded-2xl border border-line bg-white lg:flex ${fullscreen ? "min-h-0" : "max-h-[calc(100vh-220px)] lg:sticky lg:top-4"}`}>
-          <div className="flex items-center gap-2 border-b border-line p-3">
-            <button type="button" onClick={done} title="Back to folder" className="dots-btn">
-              <ArrowLeft size={16} />
-            </button>
-            <p className="min-w-0 flex-1 truncate text-[14.5px] font-bold">{folderPath.at(-1)?.name ?? "Documents"}</p>
-            <button type="button" onClick={onNewPage} title="New page in this folder" className="icon-btn h-8 w-8">
-              <Plus size={16} />
-            </button>
-          </div>
-          <label className="relative m-3 mb-2 block">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search titles and text…"
-              className="h-9 w-full rounded-lg border border-line bg-[#f8faf9] pl-8 pr-2 text-[13px] outline-none focus:border-brand-500 focus:bg-white"
-            />
-          </label>
-          <ul className="doc-side-list min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
-            {listed.length === 0 && <li className="px-2 py-3 text-[12.5px] text-muted">{results ? "No pages match." : "No pages in this folder yet."}</li>}
-            {listed.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => p.id !== pageId && onOpenPage(p.id)}
-                  className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition ${
-                    p.id === pageId ? "bg-brand-50 text-brand-800 ring-1 ring-brand-200" : "hover:bg-black/5"
-                  }`}
-                >
-                  <FileText size={15} className="mt-0.5 shrink-0 text-ink/50" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-semibold">{p.id === pageId ? title || "Untitled page" : p.title}</span>
-                    {p.snippet && <span className="mt-0.5 line-clamp-2 block text-[11.5px] text-muted">{p.snippet}</span>}
-                  </span>
-                  {isShared(p) && <Users size={13} className="mt-1 shrink-0 text-ink/45" aria-label="Shared" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
-
+    <>
         {/* The page */}
-        <section className={`min-w-0 rounded-2xl border border-line bg-white ${fullscreen ? "min-h-0 overflow-y-auto" : ""}`}>
+        <section className={`min-w-0 rounded-2xl border border-line bg-white min-h-0 lg:overflow-y-auto ${fullscreen ? "overflow-y-auto" : ""}`}>
           <div className="px-4 pt-3 sm:px-8 sm:pt-5">
             <div className="flex flex-wrap items-center gap-2">
               <nav aria-label="Page location" className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[12.5px] text-muted">
@@ -332,7 +275,10 @@ export default function PageWorkspace({
                 <span className="hidden lg:inline">Documents</span>
                 {folderPath.map((f) => (
                   <span key={f.id} className="hidden items-center gap-1 lg:inline-flex">
-                    <ChevronRight size={12} /> {f.name}
+                    <ChevronRight size={12} />
+                    <button type="button" onClick={() => flush().then(() => onOpenFolder(f.id))} className="rounded px-0.5 font-medium hover:text-brand-700 hover:underline">
+                      {f.name}
+                    </button>
                   </span>
                 ))}
               </nav>
@@ -353,7 +299,7 @@ export default function PageWorkspace({
                     <Download size={16} />
                   </HeaderButton>
                   {canManage && (
-                    <HeaderButton label="Delete page" onClick={remove} className="hover:!bg-red-50 hover:text-red-600">
+                    <HeaderButton label="Move to trash" onClick={remove} className="hover:!bg-red-50 hover:text-red-600">
                       <Trash2 size={16} />
                     </HeaderButton>
                   )}
@@ -442,7 +388,6 @@ export default function PageWorkspace({
             </div>
           )}
         </section>
-      </div>
 
       {modal === "share" && page && (
         <PageShareModal
@@ -459,6 +404,6 @@ export default function PageWorkspace({
       {modal === "history" && page && (
         <PageHistoryModal url={`${pageUrl}/versions`} canRestore={canEdit} onRestore={restore} onClose={() => setModal(null)} notify={notify} />
       )}
-    </div>
+    </>
   );
 }

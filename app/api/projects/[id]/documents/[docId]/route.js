@@ -1,8 +1,8 @@
 import { viewerOf } from "@/lib/docPages";
-import { deleteDocument, getDocument, getProjectDocs } from "@/lib/db/projectDocs";
-import { fail } from "@/lib/http";
+import { getDocument, getProjectDocs, renameDocument, trashDocItem } from "@/lib/db/projectDocs";
+import { fail, readJson } from "@/lib/http";
 import { loadProjectDocs } from "@/lib/projectDocsApi";
-import { INLINE_IMAGE_TYPES, readFile, removeFile } from "@/lib/uploads";
+import { INLINE_IMAGE_TYPES, cleanName, readFile } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +41,26 @@ export async function GET(request, { params }) {
   });
 }
 
-/** The uploader or a Project Admin deletes a document. */
+/** { filename } renames a document (its extension stays): the uploader or a Project Admin. */
+export async function PATCH(request, { params }) {
+  const ctx = await loadProjectDocs(request, params);
+  if (ctx.error) return ctx.error;
+  const id = await docId(params);
+  const doc = id === null ? null : getDocument(ctx.projectId, id);
+  if (!doc) return fail("Document not found.", 404);
+  if (!ctx.isAdmin && doc.uploadedBy !== ctx.user.id) return fail("Only the uploader or a Project Admin can rename this document.", 403);
+  const body = await readJson(request);
+  const raw = String(body?.filename ?? "").trim();
+  if (!raw) return fail("Give the file a name.");
+  const ext = doc.filename.includes(".") ? doc.filename.slice(doc.filename.lastIndexOf(".")) : "";
+  const withExt = ext && !raw.toLowerCase().endsWith(ext.toLowerCase()) ? `${raw}${ext}` : raw;
+  const filename = cleanName(withExt);
+  if (!filename) return fail("Give the file a name.");
+  renameDocument(ctx.projectId, doc.id, filename);
+  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
+}
+
+/** The uploader or a Project Admin moves a document to the trash. */
 export async function DELETE(request, { params }) {
   const ctx = await loadProjectDocs(request, params);
   if (ctx.error) return ctx.error;
@@ -49,7 +68,6 @@ export async function DELETE(request, { params }) {
   const doc = id === null ? null : getDocument(ctx.projectId, id);
   if (!doc) return fail("Document not found.", 404);
   if (!ctx.isAdmin && doc.uploadedBy !== ctx.user.id) return fail("Only the uploader or a Project Admin can delete this document.", 403);
-  const stored = deleteDocument(ctx.projectId, doc.id);
-  if (stored) removeFile(stored);
+  trashDocItem(ctx.projectId, "file", doc.id, ctx.user.id);
   return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)));
 }

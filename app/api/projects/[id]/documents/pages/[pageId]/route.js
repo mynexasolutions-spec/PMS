@@ -1,5 +1,5 @@
 import { getProjectDocs } from "@/lib/db/projectDocs";
-import { deletePage, savePage } from "@/lib/db/projectPages";
+import { savePage, trashPage } from "@/lib/db/projectPages";
 import { canEditPage, cleanTitle, loadPage, pageForClient, parseContent } from "@/lib/docPages";
 import { fail, readJson } from "@/lib/http";
 
@@ -45,11 +45,11 @@ export async function PATCH(request, { params }) {
   return Response.json({ page: { ...meta, access: ctx.access } });
 }
 
-/** The page's creator or an admin deletes it (with its history). */
+/** The page's creator or an admin moves it to the trash (restorable, with its history). */
 export async function DELETE(request, { params }) {
   const ctx = await loadPage(request, params);
   if (ctx.error) return ctx.error;
   if (ctx.access !== "manage") return fail("Only the page's creator or a Project Admin can delete it.", 403);
-  deletePage(ctx.projectId, ctx.page.id);
+  trashPage(ctx.projectId, ctx.page.id, ctx.user.id);
   return Response.json(getProjectDocs(ctx.projectId, ctx.viewer));
 }
