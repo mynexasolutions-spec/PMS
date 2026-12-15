@@ -8,7 +8,7 @@ import PageEditor from "./PageEditor";
 import { formatWhen } from "./format";
 
 /** The page's saved versions: pick one to preview it, and put it back when the viewer may edit. */
-export default function PageHistoryModal({ url, canRestore, onRestore, onClose, notify }) {
+export default function PageHistoryModal({ url, imageBase, canRestore, onRestore, onClose, notify }) {
   const [versions, setVersions] = useState(null);
   const [selected, setSelected] = useState(null); // { id, title, content, ... }
   const [restoring, setRestoring] = useState(false);
@@ -82,7 +82,7 @@ export default function PageHistoryModal({ url, canRestore, onRestore, onClose, 
             {selected ? (
               <>
                 <h2 className="mb-2 text-[22px] font-bold">{selected.title}</h2>
-                <PageEditor key={selected.id} content={selected.content} editable={false} />
+                <PageEditor key={selected.id} content={selected.content} editable={false} imageBase={imageBase} />
               </>
             ) : (
               <p className="text-[13.5px] text-muted">Pick a version to preview it.</p>

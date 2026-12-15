@@ -14,7 +14,9 @@ import {
   FolderInput,
   FolderOpen,
   FolderPlus,
+  LayoutGrid,
   Link2,
+  List,
   Lock,
   Maximize2,
   Minimize2,
@@ -31,6 +33,8 @@ import { request, upload } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import DocsTree from "./docs/DocsTree";
 import { fileLook, formatSize, formatWhen, INLINE } from "./docs/format";
+import ImageLightbox, { Thumb } from "./docs/ImageLightbox";
+import { IMAGE_MIMES, isImage, namePasted, shrinkPhoto } from "./docs/imageFiles";
 import MoveModal from "./docs/MoveModal";
 import PageWorkspace, { isShared, usePageSearch } from "./docs/PageWorkspace";
 import TrashPane from "./docs/TrashPane";
@@ -42,9 +46,11 @@ const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.md,.png,.jpg,.j
 const MIN_GRID_PX = 480;
 const GRID_BOTTOM_GAP_PX = 16;
 const TRASH_NOTE = "You can restore it from the Trash for 30 days.";
+const PAGE_IMAGES = "Page images"; // sub-folder (beside a page) that pictures uploaded from the page editor go to
 
 const SORTS = { name: "Name", edited: "Last edited", created: "Date created" };
 const SORT_KEY = "pms-docs-sort";
+const VIEW_KEY = "pms-docs-view"; // "list" or "grid", remembered on this device
 const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 const newestFirst = (a, b) => String(b ?? "").localeCompare(String(a ?? ""));
 
@@ -192,6 +198,8 @@ export default function ProjectDocumentsTab({ project }) {
   const [moveModal, setMoveModal] = useState(null); // { kind, id, name, from }
   const [renaming, setRenaming] = useState(null); // "kind:id@place" renamed in place in the tree
   const [sort, setSort] = useState("name");
+  const [view, setView] = useState("list");
+  const [lightbox, setLightbox] = useState(null); // { folderId, id }: the image shown full size
   const fileInput = useRef(null);
   const uploadTarget = useRef(null);
   const grid = useRef(null);
@@ -262,10 +270,19 @@ export default function ProjectDocumentsTab({ project }) {
     try {
       const saved = localStorage.getItem(SORT_KEY);
       if (saved && SORTS[saved]) setSort(saved);
+      if (localStorage.getItem(VIEW_KEY) === "grid") setView("grid");
     } catch {
       /* storage blocked */
     }
   }, []);
+  function changeView(next) {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* storage blocked */
+    }
+  }
   function changeSort(next) {
     setSort(next);
     try {
@@ -418,17 +435,21 @@ export default function ProjectDocumentsTab({ project }) {
   }, []);
 
   async function uploadFiles(list, folder) {
-    const files = [...list];
-    if (!files.length || uploading) return;
+    if (!list?.length || uploading) return;
     if (!folder) return notify("Open a folder first: documents can only be uploaded inside a folder.");
-    if (files.length > MAX_FILES) return notify(`Upload at most ${MAX_FILES} files at a time.`);
-    const big = files.find((f) => f.size > MAX_BYTES);
-    if (big) return notify(`"${big.name}" is larger than 25 MB.`);
+    if (list.length > MAX_FILES) return notify(`Upload at most ${MAX_FILES} files at a time.`);
 
+    setUploading(true);
+    // Big photos are shrunk first (also lets a photo over 25 MB through once it is smaller).
+    const files = await Promise.all([...list].map(shrinkPhoto));
+    const big = files.find((f) => f.size > MAX_BYTES);
+    if (big) {
+      setUploading(false);
+      return notify(`"${big.name}" is larger than 25 MB.`);
+    }
     const form = new FormData();
     for (const file of files) form.append("files", file);
     form.append("folderId", String(folder.id));
-    setUploading(true);
     const { ok, data: next } = await upload(base, form);
     setUploading(false);
     if (!ok) return notify(next?.error ?? "Upload failed.");
@@ -473,7 +494,14 @@ export default function ProjectDocumentsTab({ project }) {
   }
 
   async function deleteDoc(doc) {
-    const ok = await confirmDialog({ title: `Move "${doc.filename}" to the trash?`, message: TRASH_NOTE, confirmText: "Move to trash", type: "danger" });
+    // A picture shown in pages leaves a gap there: say so first.
+    let used = 0;
+    if (isImage(doc)) {
+      const res = await request(`${fileUrl(doc)}/usage`);
+      used = res.ok ? res.data.pages : 0;
+    }
+    const usedNote = used ? `This image is shown in ${used} page${used === 1 ? "" : "s"}; there it will say "image unavailable" until it is restored. ` : "";
+    const ok = await confirmDialog({ title: `Move "${doc.filename}" to the trash?`, message: `${usedNote}${TRASH_NOTE}`, confirmText: "Move to trash", type: "danger" });
     if (ok && (await send(`${base}/${doc.id}`, "DELETE"))) notify(`"${doc.filename}" moved to the trash.`);
   }
 
@@ -508,11 +536,89 @@ export default function ProjectDocumentsTab({ project }) {
     notify((await copyText(link)) ? "Link copied. Only people with access to this page can open it." : link);
   }
 
-  const fileUrl = (doc) => `${base}/${doc.id}`;
+  const fileUrl = useCallback((doc) => `${base}/${doc.id}`, [base]);
   function openFile(doc) {
-    if (INLINE.has(doc.mime)) window.open(`${fileUrl(doc)}?inline=1`, "_blank", "noopener");
+    if (isImage(doc)) setLightbox({ folderId: doc.folderId, id: doc.id });
+    else if (INLINE.has(doc.mime)) window.open(`${fileUrl(doc)}?inline=1`, "_blank", "noopener");
     else window.location.assign(fileUrl(doc));
   }
+
+  // Pictures for pages: uploaded from the editor into "Page images" beside the page (made on first use).
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const findPageImages = (folders, pageFolderId) =>
+    folders.find((f) => f.parentId === pageFolderId && f.name.toLowerCase() === PAGE_IMAGES.toLowerCase()) ?? null;
+
+  async function pageImagesFolder(pageFolderId) {
+    const found = findPageImages(dataRef.current.folders, pageFolderId);
+    if (found) return found;
+    const res = await request(`${base}/folders`, "POST", { name: PAGE_IMAGES, parentId: pageFolderId });
+    if (res.ok) {
+      applyDocs(res.data);
+      return findPageImages(res.data.folders, pageFolderId);
+    }
+    // Made meanwhile by another upload or another person: load the list again and look once more.
+    const again = await request(base);
+    if (again.ok) applyDocs(again.data);
+    return again.ok ? findPageImages(again.data.folders, pageFolderId) : null;
+  }
+
+  /** Uploads pictures for a page; resolves to [{ docId, alt }] for the editor, or null. */
+  async function uploadPageImages(list, pageFolderId) {
+    const stop = (message) => {
+      notify(message);
+      return null;
+    };
+    const picked = [...list].filter((f) => IMAGE_MIMES.has(f.type) || /\.(png|jpe?g|gif|webp)$/i.test(f.name));
+    if (!picked.length) return stop("Choose PNG, JPG, GIF or WebP images.");
+    if (picked.length > MAX_FILES) return stop(`Upload at most ${MAX_FILES} images at a time.`);
+    const files = await Promise.all(namePasted(picked).map(shrinkPhoto));
+    const big = files.find((f) => f.size > MAX_BYTES);
+    if (big) return stop(`"${big.name}" is larger than 25 MB.`);
+    const folder = await pageImagesFolder(pageFolderId);
+    if (!folder) return stop("Could not make the \"Page images\" folder for these images.");
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    form.append("folderId", String(folder.id));
+    const { ok, data: next } = await upload(base, form);
+    if (!ok) return stop(next?.error ?? "Upload failed.");
+    applyDocs(next);
+    return (next.uploaded ?? []).filter((u) => IMAGE_MIMES.has(u.mime)).map((u) => ({ docId: u.id, alt: u.filename.replace(/\.[^.]+$/, "") }));
+  }
+
+  const projectImages = useMemo(() => data.documents.filter(isImage), [data.documents]);
+  const imageTools = {
+    images: projectImages,
+    pathName,
+    urlOf: fileUrl,
+    uploadFolderName: PAGE_IMAGES,
+    pageImagesFolderOf: (pageFolderId) => findPageImages(data.folders, pageFolderId),
+    upload: uploadPageImages,
+  };
+
+  // The lightbox steps through the images of the folder it was opened in, in the order the folder shows them.
+  const lightboxImages = useMemo(() => (lightbox ? (tree.documents.get(lightbox.folderId) ?? []).filter(isImage) : []), [lightbox, tree]);
+  const closeLightbox = useCallback(() => setLightbox(null), []);
+
+  // Ctrl+V while a folder is open uploads what was copied (a screenshot, or files copied in the file manager).
+  const pasteFolder = !showTrash && !openPage ? current : null;
+  const pasteUpload = useRef(null);
+  pasteUpload.current = (files) => uploadFiles(namePasted(files), pasteFolder);
+  const pasteFolderId = pasteFolder?.id ?? null;
+  useEffect(() => {
+    if (pasteFolderId == null) return;
+    const onPaste = (e) => {
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      // Not while typing somewhere, or while a dialog (rename, move, preview) is open.
+      const el = e.target;
+      if (el?.closest?.("input, textarea, select, [contenteditable='true'], [role='dialog']") || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      pasteUpload.current(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [pasteFolderId]);
 
   const canEditFolder = (f) => isAdmin || f.createdBy === currentUser?.id;
   const canDeleteDoc = (d) => isAdmin || d.uploadedBy === currentUser?.id;
@@ -544,7 +650,8 @@ export default function ProjectDocumentsTab({ project }) {
       p.access === "manage" && { label: "Move to trash", Icon: Trash2, danger: true, onClick: () => deletePage(p) },
     ],
     file: (d, place) => [
-      INLINE.has(d.mime) && { label: "Open in new tab", Icon: ExternalLink, onClick: () => openFile(d) },
+      isImage(d) && { label: "Preview", Icon: Eye, onClick: () => openFile(d) },
+      INLINE.has(d.mime) && { label: "Open in new tab", Icon: ExternalLink, onClick: () => window.open(`${fileUrl(d)}?inline=1`, "_blank", "noopener") },
       { label: "Download", Icon: Download, onClick: () => window.location.assign(fileUrl(d)) },
       pinItem("file", d),
       canDeleteDoc(d) && { label: "Rename", Icon: Pencil, onClick: () => setRenaming(`file:${d.id}@${place}`) },
@@ -642,15 +749,16 @@ export default function ProjectDocumentsTab({ project }) {
         ))}
         {docs.map((d) => {
           const { Icon, tone, tag } = fileLook(d.filename);
+          const icon = (
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${tone}`}>
+              <Icon size={18} />
+            </span>
+          );
           return (
             <ItemRow
               key={`d${d.id}`}
               onOpen={() => openFile(d)}
-              icon={
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${tone}`}>
-                  <Icon size={18} />
-                </span>
-              }
+              icon={isImage(d) ? <Thumb src={`${fileUrl(d)}?inline=1`} className="h-9 w-9 shrink-0 rounded-lg border border-line bg-[#f2f5f3]" fallback={icon} /> : icon}
               title={d.filename}
               details={
                 <>
@@ -664,10 +772,16 @@ export default function ProjectDocumentsTab({ project }) {
               when={formatWhen(d.createdAt)}
               actions={
                 <>
-                  {INLINE.has(d.mime) && (
-                    <SmallAction label="Open" href={`${fileUrl(d)}?inline=1`} target="_blank">
+                  {isImage(d) ? (
+                    <SmallAction label="Preview" onClick={() => openFile(d)}>
                       <Eye size={15} />
                     </SmallAction>
+                  ) : (
+                    INLINE.has(d.mime) && (
+                      <SmallAction label="Open" href={`${fileUrl(d)}?inline=1`} target="_blank">
+                        <Eye size={15} />
+                      </SmallAction>
+                    )
                   )}
                   <SmallAction label="Download" href={fileUrl(d)}>
                     <Download size={15} />
@@ -685,6 +799,83 @@ export default function ProjectDocumentsTab({ project }) {
       </ul>
     );
   }
+
+  /** The same items as tiles: images show as pictures, everything else as a big icon. */
+  function renderGrid(subFolders, pages, docs) {
+    const tile = (key, onOpen, preview, title, sub, actions) => (
+      <li key={key} className="group relative overflow-hidden rounded-xl border border-line bg-white transition hover:border-brand-300 hover:shadow-sm">
+        <button type="button" onClick={onOpen} className="block w-full text-left">
+          <span className="grid aspect-4/3 place-items-center overflow-hidden bg-[#f4f7f5]">{preview}</span>
+          <span className="block px-2.5 py-2">
+            <span className="block truncate text-[13px] font-semibold group-hover:text-brand-800">{title}</span>
+            <span className="mt-0.5 block truncate text-[11.5px] text-muted">{sub}</span>
+          </span>
+        </button>
+        {actions && (
+          <div className="absolute right-1.5 top-1.5 flex gap-0.5 rounded-lg bg-white/95 shadow-sm transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+            {actions}
+          </div>
+        )}
+      </li>
+    );
+    return (
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        {subFolders.map((f) => {
+          const n = tree.count(f.id);
+          return tile(`f${f.id}`, () => openFolder(f.id), <Folder size={44} className="fill-brand-100 text-brand-600" />, f.name, `${n} item${n === 1 ? "" : "s"}`);
+        })}
+        {pages.map((p) =>
+          tile(`p${p.id}`, () => showPage(p.id), <FileText size={40} className="text-ink/40" />, p.title || "Untitled page", `Page · ${formatWhen(p.updatedAt)}`),
+        )}
+        {docs.map((d) => {
+          const { Icon, tone, tag } = fileLook(d.filename);
+          const icon = (
+            <span className={`grid h-16 w-16 place-items-center rounded-2xl ${tone}`}>
+              <Icon size={32} />
+            </span>
+          );
+          return tile(
+            `d${d.id}`,
+            () => openFile(d),
+            isImage(d) ? <Thumb src={`${fileUrl(d)}?inline=1`} alt={d.filename} className="h-full w-full" fallback={icon} /> : icon,
+            d.filename,
+            `${tag} · ${formatSize(d.size)}`,
+            <>
+              <SmallAction label="Download" href={fileUrl(d)}>
+                <Download size={15} />
+              </SmallAction>
+              {canDeleteDoc(d) && (
+                <SmallAction label="Move to trash" danger onClick={() => deleteDoc(d)}>
+                  <Trash2 size={15} />
+                </SmallAction>
+              )}
+            </>,
+          );
+        })}
+      </ul>
+    );
+  }
+
+  const viewToggle = (
+    <div role="group" aria-label="View" className="inline-flex rounded-lg border border-line bg-white p-0.5">
+      {[
+        ["list", "List view", List],
+        ["grid", "Grid view", LayoutGrid],
+      ].map(([value, label, Icon]) => (
+        <button
+          key={value}
+          type="button"
+          title={label}
+          aria-label={label}
+          aria-pressed={view === value}
+          onClick={() => changeView(value)}
+          className={`grid h-7 w-7 place-items-center rounded-md transition ${view === value ? "bg-brand-100 text-brand-800" : "text-ink/55 hover:bg-black/5"}`}
+        >
+          <Icon size={15} />
+        </button>
+      ))}
+    </div>
+  );
 
   function renderFolderPane() {
     const crumbs = pathOf(current.id);
@@ -781,6 +972,7 @@ export default function ProjectDocumentsTab({ project }) {
             <Upload size={16} /> {uploading ? "Uploading…" : "Upload files"}
           </button>
           {!empty && sortPicker}
+          {!empty && viewToggle}
         </div>
 
         <div className="mt-4">
@@ -788,8 +980,10 @@ export default function ProjectDocumentsTab({ project }) {
             <div className="rounded-2xl border-2 border-dashed border-line p-10 text-center">
               <FolderOpen size={34} className="mx-auto text-brand-300" />
               <p className="mt-2 font-semibold">This folder is empty.</p>
-              <p className="mt-1 text-[13px] text-muted">Write a new page, or upload / drop Word, PDF, Excel and other files here.</p>
+              <p className="mt-1 text-[13px] text-muted">Write a new page, or upload / drop Word, PDF, Excel, images and other files here. You can also paste a screenshot (Ctrl+V).</p>
             </div>
+          ) : view === "grid" ? (
+            renderGrid(subFolders, pages, docs)
           ) : (
             renderItems(subFolders, pages, docs)
           )}
@@ -923,6 +1117,7 @@ export default function ProjectDocumentsTab({ project }) {
             }}
             onDocs={applyDocs}
             onPageMeta={updatePageMeta}
+            imageTools={imageTools}
             notify={notify}
             confirmDialog={confirmDialog}
           />
@@ -965,6 +1160,8 @@ export default function ProjectDocumentsTab({ project }) {
           }}
         />
       )}
+
+      {lightbox && <ImageLightbox images={lightboxImages} startId={lightbox.id} urlOf={fileUrl} onClose={closeLightbox} />}
 
       {moveModal && <MoveModal item={moveModal} foldersByParent={tree.folders} onCancel={() => setMoveModal(null)} onMove={(to) => move(moveModal, to)} />}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -20,6 +20,7 @@ import { request } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { formatWhen } from "./format";
 import PageEditor from "./PageEditor";
+import ImagePickerModal from "./ImagePickerModal";
 import PageHistoryModal from "./PageHistoryModal";
 import PageShareModal from "./PageShareModal";
 
@@ -63,14 +64,14 @@ function HeaderButton({ label, onClick, children, className = "" }) {
  */
 export default function PageWorkspace({
   project, base, pageId, fresh, folderPath, onOpenFolder, onClose, onDocs, onPageMeta, notify, confirmDialog,
-  fullscreen, setFullscreen,
+  fullscreen, setFullscreen, imageTools,
 }) {
   const [page, setPage] = useState(null);
   const [editorKey, setEditorKey] = useState(0);
   const [title, setTitle] = useState("");
   const [status, setStatus] = useState("saved"); // saved | dirty | saving | error | conflict
   const [conflict, setConflict] = useState(null); // the other person's page
-  const [modal, setModal] = useState(null); // "share" | "history"
+  const [modal, setModal] = useState(null); // "share" | "history" | "image"
 
   const pageUrl = `${base}/pages/${pageId}`;
   const revision = useRef(0);
@@ -84,6 +85,15 @@ export default function PageWorkspace({
 
   const canEdit = page?.access === "edit" || page?.access === "manage";
   const canManage = page?.access === "manage";
+
+  // Pictures: uploaded into "Page images" beside the page (the page's folder at the time of the upload).
+  const pageFolderId = page?.folderId ?? null;
+  const uploadImagesRef = useRef(null);
+  uploadImagesRef.current = imageTools && pageFolderId ? (files) => imageTools.upload(files, pageFolderId) : null;
+  const uploadImages = useCallback((files) => uploadImagesRef.current?.(files) ?? Promise.resolve(null), []);
+  const openImagePicker = useCallback(() => setModal("image"), []);
+  const pageImagesId = imageTools?.pageImagesFolderOf(pageFolderId)?.id ?? null;
+  const nearFolderIds = useMemo(() => new Set([pageFolderId, pageImagesId].filter(Boolean)), [pageFolderId, pageImagesId]);
 
   // The parent mounts one workspace per page (key = page id), so every ref here belongs to this page.
   useEffect(() => {
@@ -379,6 +389,9 @@ export default function PageWorkspace({
                 key={`${page.id}:${editorKey}`}
                 content={page.content}
                 editable={canEdit}
+                imageBase={base}
+                onUploadImages={canEdit && imageTools ? uploadImages : undefined}
+                onPickImage={canEdit && imageTools ? openImagePicker : undefined}
                 onReady={(e) => (editor.current = e)}
                 onChange={(json) => {
                   latestDoc.current = json;
@@ -402,7 +415,22 @@ export default function PageWorkspace({
         />
       )}
       {modal === "history" && page && (
-        <PageHistoryModal url={`${pageUrl}/versions`} canRestore={canEdit} onRestore={restore} onClose={() => setModal(null)} notify={notify} />
+        <PageHistoryModal url={`${pageUrl}/versions`} imageBase={base} canRestore={canEdit} onRestore={restore} onClose={() => setModal(null)} notify={notify} />
+      )}
+      {modal === "image" && page && imageTools && (
+        <ImagePickerModal
+          images={imageTools.images}
+          nearFolderIds={nearFolderIds}
+          uploadFolderName={imageTools.uploadFolderName}
+          pathName={imageTools.pathName}
+          urlOf={imageTools.urlOf}
+          onUpload={uploadImages}
+          onChoose={(list) => {
+            setModal(null);
+            editor.current?.chain().focus().insertDocImages(list).run();
+          }}
+          onClose={() => setModal(null)}
+        />
       )}
     </>
   );

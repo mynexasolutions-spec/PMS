@@ -47,9 +47,12 @@ export async function POST(request, { params }) {
     accepted.push({ file, filename, mime });
   }
 
+  // `uploaded` names the new files, in the order sent (the page editor places uploaded images with it).
+  const uploaded = [];
   for (const { file, filename, mime } of accepted) {
     const storedName = saveFile(Buffer.from(await file.arrayBuffer()), filename);
-    addDocument({ projectId: ctx.projectId, folderId, filename, storedName, mime, size: file.size, userId: ctx.user.id });
+    const id = addDocument({ projectId: ctx.projectId, folderId, filename, storedName, mime, size: file.size, userId: ctx.user.id });
+    uploaded.push({ id, filename, mime });
   }
-  return Response.json(getProjectDocs(ctx.projectId, viewerOf(ctx)), { status: 201, headers: noStore });
+  return Response.json({ ...getProjectDocs(ctx.projectId, viewerOf(ctx)), uploaded }, { status: 201, headers: noStore });
 }

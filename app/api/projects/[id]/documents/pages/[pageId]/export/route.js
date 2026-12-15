@@ -1,6 +1,8 @@
+import { getDocument } from "@/lib/db/projectDocs";
 import { loadPage } from "@/lib/docPages";
 import { pageToDocx } from "@/lib/docxExport";
 import { fail } from "@/lib/http";
+import { readFile } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,9 +11,14 @@ export const dynamic = "force-dynamic";
 export async function GET(request, { params }) {
   const ctx = await loadPage(request, params);
   if (ctx.error) return ctx.error;
+  // Images come only from this project's files that are not in the trash.
+  const loadImage = async (docId) => {
+    const doc = getDocument(ctx.projectId, docId);
+    return doc ? { data: readFile(doc.storedName), mime: doc.mime } : null;
+  };
   let data;
   try {
-    data = await pageToDocx({ title: ctx.page.title, content: JSON.parse(ctx.page.content), author: ctx.page.createdByName });
+    data = await pageToDocx({ title: ctx.page.title, content: JSON.parse(ctx.page.content), author: ctx.page.createdByName, loadImage });
   } catch (error) {
     console.error("Page export failed:", error);
     return fail("This page could not be turned into a Word file.", 500);

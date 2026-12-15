@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
+import { DocImage } from "./imageNode";
 import {
   Bold,
   Code,
@@ -13,6 +14,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   Link,
   List,
@@ -32,16 +34,20 @@ import {
 } from "lucide-react";
 
 // Kept in step with the node and mark list the server accepts (lib/docPages.js).
-const extensions = [
+const baseExtensions = [
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
     link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
   }),
-  TableKit.configure({ table: { resizable: false } }),
+  // Columns resize by dragging their right border; widths are saved on the cells (colwidth).
+  TableKit.configure({ table: { resizable: true, handleWidth: 6, cellMinWidth: 80 } }),
   TaskList,
   TaskItem.configure({ nested: true }),
   Placeholder.configure({ placeholder: "Type / for commands" }),
 ];
+
+/** Image files among pasted or dropped files. */
+const imageFilesOf = (list) => [...(list ?? [])].filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
 
 // The "/" menu: each entry replaces the typed "/query" with a block.
 const COMMANDS = [
@@ -56,10 +62,12 @@ const COMMANDS = [
   { id: "code", label: "Code block", hint: "Monospaced code", Icon: SquareCode, run: (c) => c.toggleCodeBlock() },
   { id: "divider", label: "Divider", hint: "Horizontal line", Icon: Minus, run: (c) => c.setHorizontalRule() },
   { id: "table", label: "Table", hint: "3 × 3 table", Icon: Table, run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
+  // Opens the image picker (only where the editor can insert images).
+  { id: "image", label: "Image", hint: "Upload or pick a picture", Icon: ImagePlus, run: (c) => c, image: true },
 ];
 
 /** The "/query" just before the cursor, if the slash menu should be open there. */
-function slashAt(editor) {
+function slashAt(editor, withImages) {
   const { selection } = editor.state;
   if (!selection.empty) return null;
   const { $from } = selection;
@@ -69,10 +77,33 @@ function slashAt(editor) {
   if (!match) return null;
   const query = match[1];
   const from = $from.pos - query.length - 1;
-  const items = COMMANDS.filter((cmd) => cmd.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const items = COMMANDS.filter((cmd) => (withImages || !cmd.image) && cmd.label.toLowerCase().includes(query.trim().toLowerCase()));
   if (!items.length) return null;
   const coords = editor.view.coordsAtPos($from.pos);
   return { from, to: $from.pos, items, top: coords.bottom + 6, left: coords.left };
+}
+
+/** Clears the dragged column widths of the table around the cursor, so its columns share the page width evenly. */
+function equalizeColumns(editor) {
+  return editor
+    .chain()
+    .focus()
+    .command(({ tr, state }) => {
+      const { $from } = state.selection;
+      for (let depth = $from.depth; depth > 0; depth--) {
+        const table = $from.node(depth);
+        if (table.type.name !== "table") continue;
+        const start = $from.start(depth);
+        table.descendants((cell, pos) => {
+          if (cell.type.name !== "tableCell" && cell.type.name !== "tableHeader") return true;
+          if (cell.attrs.colwidth) tr.setNodeMarkup(start + pos, undefined, { ...cell.attrs, colwidth: null });
+          return false;
+        });
+        return true;
+      }
+      return false;
+    })
+    .run();
 }
 
 function ToolButton({ label, active, disabled, onClick, children }) {
@@ -97,7 +128,7 @@ function ToolButton({ label, active, disabled, onClick, children }) {
 
 const Sep = () => <span className="mx-1 h-5 w-px shrink-0 bg-line" />;
 
-function Toolbar({ editor }) {
+function Toolbar({ editor, onPickImage, uploading }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -193,6 +224,11 @@ function Toolbar({ editor }) {
         <ToolButton label="Insert table" active={s.table} disabled={s.table} onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
           <Table size={16} />
         </ToolButton>
+        {onPickImage && (
+          <ToolButton label="Insert image (or paste / drop one)" onClick={onPickImage}>
+            <ImagePlus size={16} />
+          </ToolButton>
+        )}
         <Sep />
         <ToolButton label="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
           <Undo2 size={16} />
@@ -200,6 +236,11 @@ function Toolbar({ editor }) {
         <ToolButton label="Redo (Ctrl+Y)" disabled={!s.canRedo} onClick={() => chain().redo().run()}>
           <Redo2 size={16} />
         </ToolButton>
+        {uploading > 0 && (
+          <span role="status" className="ml-auto rounded-full bg-brand-50 px-2.5 py-1 text-[12px] font-semibold text-brand-800">
+            Uploading {uploading} image{uploading === 1 ? "" : "s"}…
+          </span>
+        )}
       </div>
 
       {/* Table tools, while the cursor is inside a table. */}
@@ -214,6 +255,7 @@ function Toolbar({ editor }) {
             ["Delete row", () => chain().deleteRow().run(), Rows3],
             ["Delete column", () => chain().deleteColumn().run(), Columns3],
             ["Header row", () => chain().toggleHeaderRow().run(), Table],
+            ["Equal widths", () => equalizeColumns(editor), Columns3],
           ].map(([label, run, Icon]) => (
             <button
               key={label}
@@ -242,8 +284,17 @@ function Toolbar({ editor }) {
 /**
  * Rich-text editor for a document page. `content` is only read on mount: remount (change the key) to load other content.
  * `onChange(json)` runs after each edit; `onReady(editor)` once the editor exists.
+ * Images: `imageBase` is the project's documents route (pictures load from it). With `onUploadImages(files)` (resolves to
+ * [{ docId, alt }] or null) pasted and dropped pictures are uploaded; with `onPickImage()` the toolbar and "/" menu offer
+ * the image picker.
  */
-export default function PageEditor({ content, editable = true, onChange, onReady, autofocus = false }) {
+export default function PageEditor({ content, editable = true, onChange, onReady, autofocus = false, imageBase = "", onUploadImages, onPickImage }) {
+  const [uploading, setUploading] = useState(0);
+  const uploadRef = useRef(onUploadImages);
+  uploadRef.current = onUploadImages;
+  const pickRef = useRef(onPickImage);
+  pickRef.current = onPickImage;
+  const extensions = useMemo(() => [...baseExtensions, DocImage.configure({ base: imageBase })], [imageBase]);
   const [slash, setSlash] = useState(null);
   const slashRef = useRef(null);
   const dismissedAt = useRef(null);
@@ -253,7 +304,7 @@ export default function PageEditor({ content, editable = true, onChange, onReady
   slashRef.current = slash;
 
   const refreshSlash = (editor) => setSlash((prev) => {
-    const next = editor.isEditable ? slashAt(editor) : null;
+    const next = editor.isEditable ? slashAt(editor, Boolean(pickRef.current)) : null;
     // Esc closes the menu for that "/" only: typing a new one opens it again.
     if (!next) dismissedAt.current = null;
     if (!next || next.from === dismissedAt.current) return null;
@@ -267,6 +318,18 @@ export default function PageEditor({ content, editable = true, onChange, onReady
     if (!s) return;
     cmd.run(editor.chain().focus().deleteRange({ from: s.from, to: s.to })).run();
     setSlash(null);
+    if (cmd.image) pickRef.current?.();
+  }
+
+  /** Uploads pasted / dropped pictures, then places them at `pos` (or the cursor). */
+  async function uploadAndInsert(files, pos) {
+    setUploading((n) => n + files.length);
+    const images = await uploadRef.current(files).catch(() => null);
+    setUploading((n) => n - files.length);
+    const editor = editorRef.current;
+    if (!images?.length || !editor || editor.isDestroyed) return;
+    const at = pos == null ? null : Math.min(pos, editor.state.doc.content.size);
+    editor.chain().focus().insertDocImages(images, at).run();
   }
 
   const editor = useEditor({
@@ -277,6 +340,22 @@ export default function PageEditor({ content, editable = true, onChange, onReady
     immediatelyRender: false,
     editorProps: {
       attributes: { class: "doc-prose", spellcheck: "true" },
+      handlePaste: (view, event) => {
+        const files = imageFilesOf(event.clipboardData?.files);
+        if (!files.length || !uploadRef.current || !view.editable) return false;
+        event.preventDefault();
+        uploadAndInsert(files, null);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved || !uploadRef.current || !view.editable) return false;
+        const files = imageFilesOf(event.dataTransfer?.files);
+        if (!files.length) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
+        uploadAndInsert(files, pos);
+        return true;
+      },
       handleKeyDown: (view, event) => {
         const s = slashRef.current;
         if (!s) return false;
@@ -319,7 +398,7 @@ export default function PageEditor({ content, editable = true, onChange, onReady
 
   return (
     <div className="doc-editor">
-      {editable && <Toolbar editor={editor} />}
+      {editable && <Toolbar editor={editor} onPickImage={onPickImage} uploading={uploading} />}
       <EditorContent editor={editor} className="min-h-[360px] pt-4" />
 
       {slash && (

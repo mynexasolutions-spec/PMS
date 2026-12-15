@@ -595,6 +595,14 @@ body {
   .doc-prose th > p, .doc-prose td > p { margin: 0; }
   .doc-prose .selectedCell::after { content: ""; @apply pointer-events-none absolute inset-0 bg-brand-200/40; }
   .doc-prose .tableWrapper { @apply overflow-x-auto; }
+  /* Column resizing: a thin line on the border being dragged, and the resize cursor while over it. */
+  .doc-prose .column-resize-handle { @apply pointer-events-none absolute -right-0.5 top-0 -bottom-px z-20 w-1 bg-brand-500; }
+  .doc-prose.resize-cursor, .doc-prose.resize-cursor * { cursor: col-resize; }
+  /* Pictures in a page: as wide as they are, never wider than the page; outlined when selected. */
+  .doc-prose .doc-image { @apply my-3; }
+  .doc-prose .doc-image img { @apply block h-auto max-w-full rounded-lg border border-line/60; }
+  .doc-prose .doc-image.ProseMirror-selectednode img { @apply outline-2 outline-offset-2 outline-brand-500; }
+  .doc-prose .doc-image-missing { @apply rounded-lg border border-dashed border-line bg-[#f6f8f7] px-4 py-6 text-center text-[13px] text-muted italic; }
   .doc-prose p.is-empty::before,
   .doc-prose h1.is-empty::before,
   .doc-prose h2.is-empty::before,
