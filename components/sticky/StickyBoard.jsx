@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { STICKY_CARD_SHAPE, STICKY_GRID, STICKY_TEXT } from "./layout";
 import { useRouter } from "next/navigation";
-import { StickyNote, Plus, Pin, Trash2, ArrowRight, Check, Clock } from "lucide-react";
+import { StickyNote, Plus, Pin, Trash2, Check, Clock } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
 import StickyDetailModal from "@/components/modals/StickyDetailModal";
@@ -177,7 +177,7 @@ function Note({ note, compact, onPin, onToggleComplete, onDelete, onRead, index 
         </p>
         {isLong && (
           <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-bold underline underline-offset-2 text-slate-700 group-hover:text-black transition">
-            Read note &rarr;
+            Read note
           </span>
         )}
       </div>
@@ -220,10 +220,10 @@ export default function StickyBoard({ compact = false, className = "", bare = fa
             <button
               type="button"
               onClick={() => router.push("/sticky-notes")}
-              className="grid h-7 w-7 place-items-center rounded-lg text-muted hover:text-ink hover:bg-black/5 transition"
+              className="h-7 whitespace-nowrap rounded-lg px-2 text-[12px] font-semibold text-muted hover:text-ink hover:bg-black/5 transition"
               title="Open full sticky notes"
             >
-              <ArrowRight size={15} />
+              View all
             </button>
           )}
         </div>

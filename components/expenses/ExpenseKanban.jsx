@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, CalendarClock, CalendarDays, Ellipsis, Hourglass, ListChecks, Pencil, Plus, Receipt, Search, Trash2, X } from "lucide-react";
+import { Banknote, CalendarClock, CalendarDays, Ellipsis, Hourglass, ListChecks, Pencil, Plus, Receipt, Search, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
 import Dropdown from "@/components/ui/Dropdown";
@@ -199,12 +199,12 @@ function Column({ ctx, column, projects, isFirst, isLast, dragging, onDragStart,
                   </button>
                   {!isFirst && (
                     <button type="button" onClick={() => (setMenu(false), move(-1))}>
-                      <ArrowLeft size={16} /> Move left
+                      Move left
                     </button>
                   )}
                   {!isLast && (
                     <button type="button" onClick={() => (setMenu(false), move(1))}>
-                      <ArrowRight size={16} /> Move right
+                      Move right
                     </button>
                   )}
                   {view.columns.length > 1 && (

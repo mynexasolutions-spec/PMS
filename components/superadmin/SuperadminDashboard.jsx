@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Ban,
   CheckCircle2,
   ChevronDown,
@@ -166,7 +165,7 @@ export default function SuperadminDashboard({ data, superadminEmail }) {
 
           <div className="flex items-center gap-2.5">
             <Link href="/" className="btn-secondary btn-compact hidden sm:inline-flex">
-              <ArrowLeft size={15} /> Open Workspace
+              Open Workspace
             </Link>
             <button
               type="button"

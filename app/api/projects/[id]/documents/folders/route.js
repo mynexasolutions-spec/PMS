@@ -44,7 +44,7 @@ export async function DELETE(request, { params }) {
   const folder = folderId ? getDocFolder(ctx.projectId, folderId) : null;
   if (!folder) return fail("Folder not found.", 404);
   if (!ctx.isAdmin && folder.createdBy !== ctx.user.id) return fail("Only the folder's creator or a Project Admin can delete it.", 403);
-  // Pages can be private to their author, so only an admin may delete a folder holding someone else's pages.
+  // Pages belong to their author, so only an admin may delete a folder holding someone else's pages.
   if (!viewerOf(ctx).admin && othersPagesInFolderTree(ctx.projectId, folder.id, ctx.user.id) > 0) {
     return fail("This folder holds pages written by other people. Ask a Project Admin to delete it.", 403);
   }

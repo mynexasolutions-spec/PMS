@@ -7,7 +7,7 @@ import { fail, readJson } from "@/lib/http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ACCESS = new Set(["none", "view", "edit"]);
+const ACCESS = new Set(["view", "edit"]);
 
 /** Accepted project members, each marked when they always have access (Project Admins and the page's creator). */
 function membersFor(projectId, page) {
@@ -34,7 +34,7 @@ export async function GET(request, { params }) {
   });
 }
 
-/** { memberAccess: "none"|"view"|"edit", shares: [{ userId, canEdit }] }: pages are shared only with this project's members. */
+/** { memberAccess: "view"|"edit", shares: [{ userId, canEdit }] }: who may edit; every project member can always view. */
 export async function PUT(request, { params }) {
   const ctx = await loadPage(request, params);
   if (ctx.error) return ctx.error;

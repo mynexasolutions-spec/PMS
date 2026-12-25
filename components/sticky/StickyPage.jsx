@@ -227,7 +227,7 @@ function Note({ note, now, list, onPin, onToggleComplete, onDelete, onRead, inde
         </p>
         {isLong && (
           <span className="mt-auto inline-flex items-center gap-1 text-[11.5px] font-bold underline underline-offset-2 text-slate-700 group-hover:text-black transition">
-            Read note &rarr;
+            Read note
           </span>
         )}
       </div>

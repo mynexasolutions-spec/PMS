@@ -1,5 +1,5 @@
 import { authorize, currentTokenHash } from "@/lib/auth";
-import { deleteUserSessions, getUserForLogin, updateUser } from "@/lib/db/users";
+import { deletePasswordResets, deleteUserSessions, getUserForLogin, updateUser } from "@/lib/db/users";
 import { fail, noContent, readJson } from "@/lib/http";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "@/lib/password";
 
@@ -21,6 +21,7 @@ export async function POST(request) {
   if (!user || !(await verifyPassword(current, user.passwordHash))) return fail("Your current password is wrong.", 400);
 
   updateUser(user.id, { passwordHash: await hashPassword(next) });
+  deletePasswordResets(user.id);
   deleteUserSessions(user.id, await currentTokenHash());
   return noContent();
 }

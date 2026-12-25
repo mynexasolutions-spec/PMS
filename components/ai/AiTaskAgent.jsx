@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles, X, ArrowUp, Trash2, RotateCcw, ListPlus, Search, MoveRight, Flag, Check } from "lucide-react";
+import { Sparkles, X, ArrowUp, Trash2, RotateCcw, ListPlus, Search, Kanban, Flag, Check } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { request } from "@/lib/api";
 
 const EXAMPLES = [
   { icon: ListPlus, label: "Add tasks from a list", prompt: "Create tasks for the login page, signup API, password reset and tests for each" },
   { icon: Search, label: "Find tasks", prompt: "Show all my tasks that are in progress" },
-  { icon: MoveRight, label: "Move on the board", prompt: "Move NX-105 to Done" },
+  { icon: Kanban, label: "Move on the board", prompt: "Move NX-105 to Done" },
   { icon: Flag, label: "Change priority & deadline", prompt: "Set the payment task to high priority with a deadline this Friday" },
 ];
 

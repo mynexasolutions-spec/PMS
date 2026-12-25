@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Check,
   ChevronRight,
   Download,
@@ -25,8 +24,6 @@ import PageHistoryModal from "./PageHistoryModal";
 import PageShareModal from "./PageShareModal";
 
 const SAVE_DELAY_MS = 900;
-
-export const isShared = (page) => page.memberAccess !== "none" || page.shareCount > 0;
 
 /** Searches page titles and text on the server (debounced); null while the query is empty. */
 export function usePageSearch(base, query) {
@@ -246,7 +243,7 @@ export default function PageWorkspace({
   async function remove() {
     const ok = await confirmDialog({
       title: `Move "${page.title}" to the trash?`,
-      message: "It disappears for everyone it is shared with. You can restore it, with its history, from the Trash for 30 days.",
+      message: "It disappears for everyone in the project. You can restore it, with its history, from the Trash for 30 days.",
       confirmText: "Move to trash",
       type: "danger",
     });
@@ -261,7 +258,7 @@ export default function PageWorkspace({
 
   async function copyLink() {
     const link = `${window.location.origin}/projects/${project.id}?tab=documents&page=${pageId}`;
-    notify((await copyText(link)) ? "Link copied. Only people with access to this page can open it." : link);
+    notify((await copyText(link)) ? "Link copied. Only members of this project can open it." : link);
   }
 
   const statusText = {
@@ -280,7 +277,7 @@ export default function PageWorkspace({
             <div className="flex flex-wrap items-center gap-2">
               <nav aria-label="Page location" className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[12.5px] text-muted">
                 <button type="button" onClick={done} className="inline-flex items-center gap-1 font-semibold hover:text-brand-700 lg:hidden">
-                  <ArrowLeft size={14} /> Back
+                  Back
                 </button>
                 <span className="hidden lg:inline">Documents</span>
                 {folderPath.map((f) => (
@@ -410,7 +407,7 @@ export default function PageWorkspace({
           onClose={() => setModal(null)}
           onSaved={(data) => {
             onDocs(data);
-            setPage((p) => ({ ...p, memberAccess: data.memberAccess, shareCount: data.shares.length }));
+            setPage((p) => ({ ...p, memberAccess: data.memberAccess }));
           }}
         />
       )}

@@ -16,7 +16,7 @@ export async function GET(request, { params }) {
   return Response.json({ results: searchPages(ctx.projectId, viewerOf(ctx), q) }, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** { folderId, title? } creates a page inside a folder; any member may. It starts private to its creator (and admins). */
+/** { folderId, title? } creates a page inside a folder; any member may. Every member can view it; its creator and admins can edit. */
 export async function POST(request, { params }) {
   const ctx = await loadProjectDocs(request, params);
   if (ctx.error) return ctx.error;

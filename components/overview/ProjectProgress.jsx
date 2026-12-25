@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { StageChip } from "@/components/projects/stages";
 
@@ -63,7 +63,7 @@ export default function ProjectProgress() {
           <h2 className="text-[18px] sm:text-[21px] font-bold tracking-tight">Project progress</h2>
         </div>
         <Link href="/projects" className="ml-auto inline-flex items-center gap-1.5 text-[13px] sm:text-[14px] font-medium text-brand-700 hover:underline">
-          View all <ArrowRight size={15} />
+          View all
         </Link>
       </div>
 

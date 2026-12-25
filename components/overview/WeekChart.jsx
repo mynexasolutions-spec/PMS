@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 const labels = ["M", "T", "W", "T", "F", "S", "S"];
@@ -22,7 +22,7 @@ export default function WeekChart() {
           href="/calendar"
           className="inline-flex items-center gap-1.5 rounded-lg bg-[#f0f7f2] px-3 py-1.5 text-[13px] font-semibold text-brand-800 transition hover:bg-[#e2f2e6]"
         >
-          View calendar <ArrowRight size={14} />
+          View calendar
         </Link>
       </div>
 

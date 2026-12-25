@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  ArrowRight,
   Eye,
   EyeOff,
   Loader2,
@@ -58,7 +56,7 @@ export default function SuperadminLogin() {
             href="/"
             className="inline-flex items-center gap-2 text-[13.5px] font-medium text-muted transition hover:text-ink"
           >
-            <ArrowLeft size={16} /> Back to Workspace
+            Back to Workspace
           </Link>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[12px] font-semibold text-brand-800 ring-1 ring-brand-200">
             <ShieldCheck size={14} /> Protected Portal
@@ -147,7 +145,7 @@ export default function SuperadminLogin() {
                 </>
               ) : (
                 <>
-                  Sign in to Superadmin <ArrowRight size={18} />
+                  Sign in to Superadmin
                 </>
               )}
             </button>

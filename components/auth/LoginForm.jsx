@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -15,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
+import ForgotPassword from "@/components/auth/ForgotPassword";
 import { request } from "@/lib/api";
 
 const box =
@@ -24,10 +24,10 @@ const input = "min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholde
 /**
  * Sign-in and Sign-up form with account switcher and email verification support.
  */
-export default function LoginForm({ noAccounts, demo }) {
+export default function LoginForm({ noAccounts, demo, initialMode = "signin" }) {
   const router = useRouter();
   const passwordRef = useRef(null);
-  const [mode, setMode] = useState("signin"); // "signin" | "signup"
+  const [mode, setMode] = useState(initialMode); // "signin" | "signup" | "forgot"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -128,6 +128,20 @@ export default function LoginForm({ noAccounts, demo }) {
   }
 
   const checkCaps = (event) => setCapsLock(Boolean(event.getModifierState?.("CapsLock")));
+
+  if (mode === "forgot") {
+    return (
+      <ForgotPassword
+        initialEmail={email}
+        onBack={() => {
+          setMode("signin");
+          setError("");
+          setUnverifiedEmail("");
+          setResendNotice("");
+        }}
+      />
+    );
+  }
 
   // If verification email was just sent after signup
   if (verificationSent) {
@@ -271,6 +285,11 @@ export default function LoginForm({ noAccounts, demo }) {
           <label className="block text-[13.5px] font-semibold text-ink/85" htmlFor="login-password">
             Password
           </label>
+          {mode === "signin" && (
+            <button type="button" disabled={busy} onClick={() => setMode("forgot")} className="text-[13px] font-semibold text-brand-700 hover:underline">
+              Forgot password?
+            </button>
+          )}
         </div>
         <div className={`mt-1.5 ${box}`}>
           <LockKeyhole size={18} className="shrink-0 text-ink/60" />
@@ -336,7 +355,7 @@ export default function LoginForm({ noAccounts, demo }) {
             </>
           ) : (
             <>
-              {mode === "signin" ? "Sign in" : "Create account & verify"} <ArrowRight size={18} />
+              {mode === "signin" ? "Sign in" : "Create account & verify"}
             </>
           )}
         </button>

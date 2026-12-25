@@ -142,7 +142,7 @@ export default function NoteCard({ note, onEdit, onSelect }) {
         </div>
 
         <span className="text-[11.5px] font-semibold text-brand-700 opacity-75 group-hover:opacity-100 transition">
-          View →
+          View
         </span>
       </div>
     </article>

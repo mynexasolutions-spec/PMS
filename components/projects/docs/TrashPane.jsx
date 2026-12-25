@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
+import { FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
 import { request } from "@/lib/api";
 import { fileLook, formatWhen } from "./format";
 
@@ -76,7 +76,7 @@ export default function TrashPane({ base, className, headerExtra, onBack, onDocs
   return (
     <section className={`${className} p-4 sm:p-6`}>
       <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-brand-700 lg:hidden">
-        <ArrowLeft size={14} /> All documents
+        All documents
       </button>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">

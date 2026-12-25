@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowLeftRight, Banknote, BarChart3, CalendarDays, MessagesSquare, HandCoins, Hourglass, IndianRupee, Kanban, Settings2, StickyNote, TrendingUp, Users, Wallet } from "lucide-react";
+import { ArrowLeftRight, Banknote, BarChart3, CalendarDays, MessagesSquare, HandCoins, Hourglass, IndianRupee, Kanban, Settings2, StickyNote, TrendingUp, Users, Wallet } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Greeting from "@/components/overview/Greeting";
 import { request, upload } from "@/lib/api";
@@ -111,7 +111,7 @@ export default function ExpenseFolderView({ folderId, initialTab = "kanban" }) {
     return (
       <div className="space-y-4 px-3.5 pb-6 pt-3 sm:px-5 sm:pt-4 md:px-[30px]">
         <Link href="/expenses" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-brand-700 hover:underline">
-          <ArrowLeft size={15} /> All folders
+          All folders
         </Link>
         <div className="empty-view">This expense folder doesn&apos;t exist, was hidden, or you are not a member of it.</div>
       </div>
@@ -151,7 +151,7 @@ export default function ExpenseFolderView({ folderId, initialTab = "kanban" }) {
   return (
     <div className="wide-type space-y-3 px-3.5 pb-6 pt-3 sm:space-y-[14px] sm:px-5 sm:pt-4 md:px-[30px]">
       <Link href="/expenses" className="relative z-10 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-brand-700 hover:underline sm:text-[14px]">
-        <ArrowLeft size={15} /> All folders
+        All folders
       </Link>
       <Greeting
         showWave={false}

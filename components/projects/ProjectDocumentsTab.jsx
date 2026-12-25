@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ArrowUpDown,
   ChevronRight,
   Download,
@@ -17,7 +16,6 @@ import {
   LayoutGrid,
   Link2,
   List,
-  Lock,
   Maximize2,
   Minimize2,
   Pencil,
@@ -25,7 +23,6 @@ import {
   PinOff,
   Trash2,
   Upload,
-  Users,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Avatar from "@/components/ui/Avatar";
@@ -36,7 +33,7 @@ import { fileLook, formatSize, formatWhen, INLINE } from "./docs/format";
 import ImageLightbox, { Thumb } from "./docs/ImageLightbox";
 import { IMAGE_MIMES, isImage, namePasted, shrinkPhoto } from "./docs/imageFiles";
 import MoveModal from "./docs/MoveModal";
-import PageWorkspace, { isShared, usePageSearch } from "./docs/PageWorkspace";
+import PageWorkspace, { usePageSearch } from "./docs/PageWorkspace";
 import TrashPane from "./docs/TrashPane";
 
 // Kept in step with lib/projectDocsApi.js and the ALLOWED list in lib/uploads.js.
@@ -167,20 +164,9 @@ function SmallAction({ label, onClick, href, target, danger, children }) {
   );
 }
 
-const SharedBadge = ({ page }) =>
-  isShared(page) ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-1.5 py-px text-[11px] font-semibold text-brand-800">
-      <Users size={11} /> Shared
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-semibold text-slate-600">
-      <Lock size={10} /> Private
-    </span>
-  );
-
 /**
- * Project documents: a tree of folders (nested) on the left, holding pages written in the app (private to their
- * author and admins until shared; downloadable as .docx) and uploaded files. The right side shows the chosen folder,
+ * Project documents: a tree of folders (nested) on the left, holding pages written in the app (downloadable as
+ * .docx) and uploaded files, all visible to every project member. The right side shows the chosen folder,
  * page or the trash. Items move by dragging them onto a folder in the tree, or with "Move to…".
  */
 export default function ProjectDocumentsTab({ project }) {
@@ -484,7 +470,7 @@ export default function ProjectDocumentsTab({ project }) {
   async function deletePage(page) {
     const ok = await confirmDialog({
       title: `Move "${page.title}" to the trash?`,
-      message: `It disappears for everyone it is shared with. ${TRASH_NOTE}`,
+      message: `It disappears for everyone in the project. ${TRASH_NOTE}`,
       confirmText: "Move to trash",
       type: "danger",
     });
@@ -733,7 +719,6 @@ export default function ProjectDocumentsTab({ project }) {
             title={p.title || "Untitled page"}
             details={
               <>
-                <SharedBadge page={p} />
                 {isPinned("page", p.id) && <Pin size={11} className="text-brand-700" aria-label="Pinned" />}
                 <span>by {p.createdByName ?? "a former member"}</span>
                 {p.access === "view" && <span>· view only</span>}
@@ -901,7 +886,7 @@ export default function ProjectDocumentsTab({ project }) {
         }}
       >
         <button type="button" onClick={() => setFolderId(current.parentId ?? null)} className="mb-3 inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-brand-700 lg:hidden">
-          <ArrowLeft size={14} /> {current.parentId ? folderById.get(current.parentId)?.name ?? "Back" : "All documents"}
+          {current.parentId ? folderById.get(current.parentId)?.name ?? "Back" : "All documents"}
         </button>
 
         {crumbs.length > 1 && (

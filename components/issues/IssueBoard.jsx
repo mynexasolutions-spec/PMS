@@ -3,8 +3,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Plus,
-  ArrowLeft,
-  ArrowRight,
   X,
   AlertCircle,
   Clock,
@@ -162,12 +160,12 @@ function CardActionsMenu({ canMoveLeft, canMoveRight, leftLabel, rightLabel, can
         >
           {canMoveLeft && (
             <button type="button" role="menuitem" className={`${item} text-ink/80 hover:bg-slate-50`} onClick={run(onMoveLeft)}>
-              <ArrowLeft size={15} className="shrink-0 text-ink/55" /> <span className="truncate">Move to {leftLabel}</span>
+              <span className="truncate">Move to {leftLabel}</span>
             </button>
           )}
           {canMoveRight && (
             <button type="button" role="menuitem" className={`${item} text-ink/80 hover:bg-slate-50`} onClick={run(onMoveRight)}>
-              <ArrowRight size={15} className="shrink-0 text-ink/55" /> <span className="truncate">Move to {rightLabel}</span>
+              <span className="truncate">Move to {rightLabel}</span>
             </button>
           )}
           {canDelete && (

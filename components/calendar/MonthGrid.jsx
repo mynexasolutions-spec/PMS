@@ -113,7 +113,7 @@ function DayPopover({ date, events, onClose, onOpenDay, onSchedule }) {
             }}
             className="text-[13.5px] font-semibold text-brand-700 hover:underline"
           >
-            Open day view →
+            Open day view
           </button>
           <button
             type="button"

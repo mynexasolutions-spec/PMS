@@ -112,7 +112,7 @@ function InviteMemberModal({ project, existingUserIds, onClose, onAdded }) {
                   onClick={() => setMode("email")}
                   className="mt-2 text-[13px] font-bold text-brand-700 hover:underline"
                 >
-                  Invite directly by email instead →
+                  Invite directly by email instead
                 </button>
               </div>
             )}

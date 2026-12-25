@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -188,7 +187,7 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
     return (
       <div className="space-y-[14px] px-5 pb-6 pt-4 md:px-[30px]">
         <Link href="/projects" className="relative z-10 inline-flex items-center gap-1.5 text-[14px] font-medium text-brand-700 hover:underline">
-          <ArrowLeft size={15} /> All projects
+          All projects
         </Link>
         <Greeting
           showWave={false}
@@ -215,7 +214,7 @@ export default function ProjectView({ projectId, initialTab = "kanban" }) {
   return (
     <div className="space-y-3 sm:space-y-[14px] px-3.5 sm:px-5 pb-6 pt-3 sm:pt-4 md:px-[30px]">
       <Link href="/projects" className="relative z-10 inline-flex items-center gap-1.5 text-[13.5px] sm:text-[14px] font-medium text-brand-700 hover:underline">
-        <ArrowLeft size={15} /> All projects
+        All projects
       </Link>
       <Greeting
         showWave={false}

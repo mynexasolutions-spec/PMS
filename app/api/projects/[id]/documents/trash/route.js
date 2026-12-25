@@ -26,7 +26,7 @@ const noStore = { "Cache-Control": "no-store" };
 const mayFolder = (ctx, folder) => ctx.isAdmin || folder.createdBy === ctx.user.id || folder.deletedBy === ctx.user.id;
 const mayFile = (ctx, doc) => ctx.isAdmin || doc.uploadedBy === ctx.user.id || doc.deletedBy === ctx.user.id;
 
-/** The trash as the caller sees it: folders and files of the project, and the pages they may open. */
+/** The trash as the caller sees it: folders, files and pages of the project. */
 function trashOf(ctx) {
   const viewer = viewerOf(ctx);
   const { folders, documents } = trashedFoldersAndFiles(ctx.projectId);

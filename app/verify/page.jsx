@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, XCircle, Loader2, ArrowRight, Mail, RefreshCw } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Mail, RefreshCw } from "lucide-react";
 import { request } from "@/lib/api";
 
 function VerifyContent() {
@@ -135,7 +135,6 @@ function VerifyContent() {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 active:scale-[0.99]"
               >
                 Go to Dashboard Now
-                <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
@@ -185,7 +184,7 @@ function VerifyContent() {
                 href="/login"
                 className="inline-flex items-center justify-center text-xs font-medium text-slate-400 hover:text-white"
               >
-                &larr; Back to Sign In
+                Back to Sign In
               </Link>
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, CornerLeftUp, EllipsisVertical, FileText, Folder, FolderOpen, Pin, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { ChevronRight, CornerLeftUp, EllipsisVertical, FileText, Folder, FolderOpen, Pin, Plus, Search, Trash2, X } from "lucide-react";
 import { fileLook } from "./format";
 
 /** Marks a drag that started on a tree row (as opposed to files dragged in from the computer). */
@@ -434,7 +434,6 @@ export default function DocsTree({
 
   function renderPage(page, depth, where, place) {
     const active = selected.kind === "page" && selected.id === page.id;
-    const shared = page.memberAccess !== "none" || page.shareCount > 0;
     const title = page.title || "Untitled page";
     return (
       <li key={`p${page.id}`} role="treeitem" aria-selected={active}>
@@ -459,7 +458,6 @@ export default function DocsTree({
               </span>,
             )}
           </div>
-          {shared && <Users size={13} className="shrink-0 text-ink/40" aria-label="Shared with members" />}
           <RowMenu label={`${title} options`} items={menus.page(page, place)} />
         </div>
       </li>
